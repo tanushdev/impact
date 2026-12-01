@@ -3,12 +3,11 @@ import { NextRequest } from 'next/server';
 export const SESSION_COOKIE_NAME = 'cms_session';
 export const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8 hours
 
-function getSecretKey(): string {
-  return (
-    process.env.CMS_SESSION_SECRET ||
-    process.env.CMS_ADMIN_PASSWORD ||
-    'impact-energies-fallback-secure-salt-2026-v1'
-  );
+function getSecretKey(): string | null {
+  const secret =
+    process.env.CMS_SESSION_SECRET?.trim() ||
+    process.env.CMS_ADMIN_PASSWORD?.trim();
+  return secret || null;
 }
 
 function bufToHex(buf: ArrayBuffer): string {
@@ -35,10 +34,14 @@ async function signPayload(message: string, secret: string): Promise<string> {
  * format: `${issuedAt}.${expiresAt}.${signature}`
  */
 export async function createSessionToken(): Promise<string> {
+  const secret = getSecretKey();
+  if (!secret) {
+    throw new Error('CMS_SESSION_SECRET or CMS_ADMIN_PASSWORD must be configured.');
+  }
   const now = Date.now();
   const expiresAt = now + SESSION_MAX_AGE_MS;
   const payload = `${now}.${expiresAt}`;
-  const sig = await signPayload(payload, getSecretKey());
+  const sig = await signPayload(payload, secret);
   return `${payload}.${sig}`;
 }
 
@@ -49,8 +52,8 @@ export async function createSessionToken(): Promise<string> {
 export async function verifySessionToken(token?: string | null): Promise<boolean> {
   if (!token) return false;
 
-  // Smooth backward compatibility for active sessions
-  if (token === 'authenticated') return true;
+  const secret = getSecretKey();
+  if (!secret) return false;
 
   const parts = token.split('.');
   if (parts.length !== 3) return false;
@@ -64,7 +67,7 @@ export async function verifySessionToken(token?: string | null): Promise<boolean
   }
 
   const payload = `${issuedAtStr}.${expiresAtStr}`;
-  const actualSig = await signPayload(payload, getSecretKey());
+  const actualSig = await signPayload(payload, secret);
 
   return actualSig === expectedSig;
 }
@@ -83,9 +86,9 @@ export async function isAdminAuthenticatedAsync(req: NextRequest): Promise<boole
  * Validates token structure, non-expiry, and backward-compatible token.
  */
 export function isAdminAuthenticated(req: NextRequest): boolean {
+  if (!getSecretKey()) return false;
   const cookie = req.cookies.get(SESSION_COOKIE_NAME);
   if (!cookie?.value) return false;
-  if (cookie.value === 'authenticated') return true;
 
   const parts = cookie.value.split('.');
   if (parts.length !== 3) return false;

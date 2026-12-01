@@ -71,8 +71,16 @@ export async function POST(req: NextRequest) {
   }
 
   const { username, password } = body;
-  const adminUsername = (process.env.CMS_ADMIN_USERNAME || 'admin').trim();
-  const adminPassword = (process.env.CMS_ADMIN_PASSWORD || 'impact2026admin').trim();
+  const adminUsername = process.env.CMS_ADMIN_USERNAME?.trim();
+  const adminPassword = process.env.CMS_ADMIN_PASSWORD?.trim();
+
+  if (!adminUsername || !adminPassword) {
+    console.error('CMS_ADMIN_USERNAME or CMS_ADMIN_PASSWORD is not configured.');
+    return NextResponse.json(
+      { success: false, message: 'Server authentication is not configured.' },
+      { status: 500 }
+    );
+  }
 
   // Constant-time username & password comparison
   const isUsernameValid =
