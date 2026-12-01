@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Calendar, Tag, Clock, User, Share2 } from 'lucide-react';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
-import { initialNews } from '@/lib/seedData';
 import { renderRichContent } from '@/lib/contentRenderer';
 
 export const dynamic = 'force-dynamic';
@@ -28,12 +27,6 @@ export default async function NewsDetailPage({ params }: { params: { id: string 
     }
   } catch (err) {
     console.warn('MongoDB lookup error in news/[id]:', err);
-  }
-
-  if (!article) {
-    article = initialNews.find(
-      (n) => n.slug.toLowerCase() === params.id.toLowerCase()
-    );
   }
 
   if (!article) {

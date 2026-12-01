@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
-import { initialNews } from '@/lib/seedData';
 
 export const dynamic = 'force-dynamic';
+
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,51 +17,34 @@ export async function GET(req: NextRequest) {
     const year = searchParams.get('year');
 
     const conn = await connectToDatabase();
-    if (conn) {
-      let newsList = await News.find({}).sort({ order: 1 });
-
-      // Auto-seed if empty
-      if (!newsList || newsList.length === 0) {
-        if (initialNews.length > 0) {
-          try {
-            await News.insertMany(initialNews);
-            newsList = await News.find({}).sort({ order: 1 });
-          } catch (seedErr) {
-            console.warn('Auto-seed in /api/news warning:', seedErr);
-          }
-        }
-      }
-
-      if (newsList && newsList.length > 0) {
-        let results = newsList;
-        if (category && category !== 'All') {
-          results = results.filter((n: any) => n.category.toLowerCase() === category.toLowerCase());
-        }
-        if (year && year !== 'All') {
-          results = results.filter((n: any) => n.year === parseInt(year));
-        }
-        return NextResponse.json({ success: true, news: results });
-      }
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, news: [], message: 'Database connection unavailable' },
+        { status: 503, headers: NO_CACHE_HEADERS }
+      );
     }
+
+    const newsList = await News.find({}).sort({ order: 1, createdAt: -1 }).lean();
+
+    let results = newsList || [];
+    if (category && category !== 'All') {
+      results = results.filter(
+        (n: any) => String(n.category || '').toLowerCase() === category.toLowerCase()
+      );
+    }
+    if (year && year !== 'All') {
+      results = results.filter((n: any) => n.year === parseInt(year, 10));
+    }
+
+    return NextResponse.json(
+      { success: true, news: results },
+      { headers: NO_CACHE_HEADERS }
+    );
   } catch (err: any) {
-    console.warn('MongoDB query warning in /api/news:', err.message);
+    console.error('MongoDB query error in /api/news:', err.message);
+    return NextResponse.json(
+      { success: false, news: [], message: 'Failed to load news' },
+      { status: 500, headers: NO_CACHE_HEADERS }
+    );
   }
-
-  // Fallback to initialNews seed data
-  const { searchParams } = new URL(req.url);
-  const category = searchParams.get('category');
-  const year = searchParams.get('year');
-
-  let filtered = [...initialNews];
-  if (category && category !== 'All') {
-    filtered = filtered.filter((n) => n.category.toLowerCase() === category.toLowerCase());
-  }
-  if (year && year !== 'All') {
-    filtered = filtered.filter((n) => n.year === parseInt(year));
-  }
-
-  return NextResponse.json({
-    success: true,
-    news: filtered.map((n: any, i) => ({ ...n, _id: n._id || `seed-news-${i + 1}` })),
-  });
 }

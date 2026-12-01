@@ -28,7 +28,7 @@ export default function NewsPage() {
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/news')
+    fetch('/api/news', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
         setAllNews(data.news || []);

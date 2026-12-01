@@ -57,7 +57,7 @@ export default function AdminNewsDashboard() {
   const fetchNews = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/news');
+      const res = await fetch('/api/admin/news', { cache: 'no-store' });
       if (res.status === 401) {
         router.push('/admin');
         return;

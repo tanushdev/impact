@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
-import { initialNews } from '@/lib/seedData';
 import { sanitizeHtml } from '@/lib/contentRenderer';
 
 export const dynamic = 'force-dynamic';
@@ -18,21 +18,16 @@ interface Context {
 // GET single article
 export async function GET(req: NextRequest, { params }: Context) {
   if (!isAdminAuthenticated(req)) return unauthorized();
-  await connectToDatabase();
+  const conn = await connectToDatabase();
+  if (!conn) {
+    return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
+  }
 
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(params.id);
   let article: any = isObjectId ? await News.findById(params.id).lean() : null;
 
   if (!article) {
     article = await News.findOne({ slug: params.id }).lean();
-  }
-
-  // Fallback to initialNews
-  if (!article) {
-    const seed = initialNews.find((n: any) => n.slug === params.id || (isObjectId && String(n._id || '') === params.id));
-    if (seed) {
-      article = { ...seed, _id: isObjectId ? params.id : 'seed-' + seed.slug };
-    }
   }
 
   if (!article) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
@@ -42,7 +37,10 @@ export async function GET(req: NextRequest, { params }: Context) {
 // PATCH update article
 export async function PATCH(req: NextRequest, { params }: Context) {
   if (!isAdminAuthenticated(req)) return unauthorized();
-  await connectToDatabase();
+  const conn = await connectToDatabase();
+  if (!conn) {
+    return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
+  }
 
   const body = await req.json();
   if (body.contentHtml) {
@@ -60,17 +58,24 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   if (isObjectId) {
     article = await News.findByIdAndUpdate(params.id, body, { new: true });
   } else {
-    article = await News.findOneAndUpdate({ slug: params.id }, body, { new: true, upsert: true });
+    article = await News.findOneAndUpdate({ slug: params.id }, body, { new: true });
   }
 
   if (!article) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
+
+  revalidatePath('/news');
+  revalidatePath(`/news/${article.slug}`);
+
   return NextResponse.json({ success: true, article });
 }
 
 // DELETE article
 export async function DELETE(req: NextRequest, { params }: Context) {
   if (!isAdminAuthenticated(req)) return unauthorized();
-  await connectToDatabase();
+  const conn = await connectToDatabase();
+  if (!conn) {
+    return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
+  }
 
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(params.id);
   let result = null;
@@ -81,5 +86,9 @@ export async function DELETE(req: NextRequest, { params }: Context) {
   }
 
   if (!result) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
+
+  revalidatePath('/news');
+  if (result.slug) revalidatePath(`/news/${result.slug}`);
+
   return NextResponse.json({ success: true, message: 'Deleted' });
 }

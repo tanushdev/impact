@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
-import { initialNews } from '@/lib/seedData';
+
+export const dynamic = 'force-dynamic';
+
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
 
 export async function GET(
   req: NextRequest,
@@ -11,26 +18,34 @@ export async function GET(
 
   try {
     const conn = await connectToDatabase();
-    if (conn) {
-      const article = await News.findOne({
-        $or: [{ slug: id }, { _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }],
-      });
-      if (article) {
-        return NextResponse.json({ success: true, article });
-      }
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, message: 'Database connection unavailable' },
+        { status: 503, headers: NO_CACHE_HEADERS }
+      );
     }
+
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(id);
+    const orClauses: any[] = [{ slug: id }, { slug: id.toLowerCase() }];
+    if (isObjectId) {
+      orClauses.push({ _id: id });
+    }
+
+    const article = await News.findOne({ $or: orClauses }).lean();
+    if (!article) {
+      return NextResponse.json(
+        { success: false, message: 'Article not found' },
+        { status: 404, headers: NO_CACHE_HEADERS }
+      );
+    }
+
+    return NextResponse.json({ success: true, article }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
-    console.warn('MongoDB query warning in /api/news/[id]:', err.message);
+    console.error('MongoDB query error in /api/news/[id]:', err.message);
+    return NextResponse.json(
+      { success: false, message: 'Failed to load article' },
+      { status: 500, headers: NO_CACHE_HEADERS }
+    );
   }
-
-  // Fallback to seed data
-  const fallback =
-    initialNews.find((n) => n.slug === id) ||
-    initialNews[0];
-
-  return NextResponse.json({
-    success: true,
-    article: { ...fallback, _id: 'seed-detail-1' },
-  });
 }
 

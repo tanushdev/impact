@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
-import { initialNews } from '@/lib/seedData';
 import { sanitizeHtml } from '@/lib/contentRenderer';
 
 export const dynamic = 'force-dynamic';
@@ -26,24 +26,21 @@ export async function GET(req: NextRequest) {
   if (!isAdminAuthenticated(req)) return unauthorized();
 
   try {
-    await connectToDatabase();
-    let news = await News.find({}).sort({ order: 1, createdAt: -1 }).lean();
-
-    // Auto-seed if empty
-    if (!news || news.length === 0) {
-      if (initialNews.length > 0) {
-        try {
-          await News.insertMany(initialNews);
-          news = await News.find({}).sort({ order: 1, createdAt: -1 }).lean();
-        } catch (seedErr) {
-          console.warn('Auto-seed in admin/news warning:', seedErr);
-        }
-      }
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, news: [], message: 'Database connection unavailable' },
+        { status: 503 }
+      );
     }
-
+    const news = await News.find({}).sort({ order: 1, createdAt: -1 }).lean();
     return NextResponse.json({ success: true, news: news || [] });
   } catch (err: any) {
-    return NextResponse.json({ success: true, news: initialNews.map((n: any, i) => ({ ...n, _id: 'seed-' + i })) });
+    console.error('Error fetching admin news:', err.message);
+    return NextResponse.json(
+      { success: false, news: [], message: 'Failed to load news from database' },
+      { status: 500 }
+    );
   }
 }
 
@@ -80,7 +77,13 @@ export async function POST(req: NextRequest) {
 
   const finalSlug = slug ? slugify(slug) : slugify(title);
 
-  await connectToDatabase();
+  const conn = await connectToDatabase();
+  if (!conn) {
+    return NextResponse.json(
+      { success: false, message: 'Database connection unavailable' },
+      { status: 503 }
+    );
+  }
 
   // Check slug uniqueness
   const existing = await News.findOne({ slug: finalSlug });
@@ -103,6 +106,9 @@ export async function POST(req: NextRequest) {
     featured: Boolean(featured),
     order: Number(order) || 0,
   });
+
+  revalidatePath('/news');
+  revalidatePath(`/news/${article.slug}`);
 
   return NextResponse.json({ success: true, article }, { status: 201 });
 }

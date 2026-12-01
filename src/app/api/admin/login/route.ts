@@ -70,11 +70,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
   }
 
-  const { password } = body;
+  const { username, password } = body;
+  const adminUsername = process.env.CMS_ADMIN_USERNAME || 'admin';
   const adminPassword = process.env.CMS_ADMIN_PASSWORD || 'impact2026admin';
 
-  // Constant-time password comparison
-  const isValid = typeof password === 'string' && safeCompare(password, adminPassword);
+  // Constant-time username & password comparison
+  const isUsernameValid =
+    typeof username === 'string' && safeCompare(username.trim(), adminUsername);
+  const isPasswordValid =
+    typeof password === 'string' && safeCompare(password, adminPassword);
+  const isValid = isUsernameValid && isPasswordValid;
 
   if (!isValid) {
     // Record failed attempt
@@ -90,7 +95,7 @@ export async function POST(req: NextRequest) {
         success: false,
         message:
           attemptsLeft > 0
-            ? `Invalid password. ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} remaining before temporary security lockout.`
+            ? `Invalid username or password. ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} remaining before temporary security lockout.`
             : 'Account locked due to multiple failed attempts. Please wait 15 minutes before trying again.',
       },
       { status: 401 }
