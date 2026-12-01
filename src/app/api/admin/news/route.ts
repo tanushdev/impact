@@ -48,67 +48,75 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!isAdminAuthenticated(req)) return unauthorized();
 
-  const body = await req.json();
+  try {
+    const body = await req.json();
 
-  const {
-    title,
-    slug,
-    date,
-    year,
-    category = 'Press Release',
-    summary,
-    coverImage = '',
-    contentHtml = '',
-    bodyParagraphs = [],
-    images = [],
-    bulletPoints = [],
-    author = 'Impact Energies Corporate',
-    readTime = '3 min read',
-    featured = false,
-    order = 0,
-  } = body;
+    const {
+      title,
+      slug,
+      date,
+      year,
+      category = 'Press Release',
+      summary,
+      coverImage = '',
+      contentHtml = '',
+      bodyParagraphs = [],
+      images = [],
+      bulletPoints = [],
+      author = 'Impact Energies Corporate',
+      readTime = '3 min read',
+      featured = false,
+      order = 0,
+    } = body;
 
-  if (!title || !date || !summary) {
+    if (!title || !date || !summary) {
+      return NextResponse.json(
+        { success: false, message: 'Title, date and summary are required' },
+        { status: 400 }
+      );
+    }
+
+    const finalSlug = slug ? slugify(slug) : slugify(title);
+
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, message: 'Database connection unavailable' },
+        { status: 503 }
+      );
+    }
+
+    // Check slug uniqueness
+    const existing = await News.findOne({ slug: finalSlug });
+    const uniqueSlug = existing ? `${finalSlug}-${Date.now().toString().slice(-4)}` : finalSlug;
+
+    const article = await News.create({
+      title,
+      slug: uniqueSlug,
+      date,
+      year: year || parseInt(date.split('-')[0]) || new Date().getFullYear(),
+      category,
+      summary: sanitizeHtml(summary),
+      coverImage,
+      contentHtml: sanitizeHtml(contentHtml),
+      bodyParagraphs: (bodyParagraphs.length > 0 ? bodyParagraphs : [summary]).map((p: string) => sanitizeHtml(p)),
+      images,
+      bulletPoints,
+      author,
+      readTime,
+      featured: Boolean(featured),
+      order: Number(order) || 0,
+    });
+
+    revalidatePath('/news');
+    revalidatePath(`/news/${article.slug}`);
+
+    return NextResponse.json({ success: true, article }, { status: 201 });
+  } catch (err: any) {
+    console.error('Error creating news article:', err);
     return NextResponse.json(
-      { success: false, message: 'Title, date and summary are required' },
-      { status: 400 }
+      { success: false, message: err?.message || 'Failed to create article' },
+      { status: 500 }
     );
   }
-
-  const finalSlug = slug ? slugify(slug) : slugify(title);
-
-  const conn = await connectToDatabase();
-  if (!conn) {
-    return NextResponse.json(
-      { success: false, message: 'Database connection unavailable' },
-      { status: 503 }
-    );
-  }
-
-  // Check slug uniqueness
-  const existing = await News.findOne({ slug: finalSlug });
-  const uniqueSlug = existing ? `${finalSlug}-${Date.now().toString().slice(-4)}` : finalSlug;
-
-  const article = await News.create({
-    title,
-    slug: uniqueSlug,
-    date,
-    year: year || parseInt(date.split('-')[0]) || new Date().getFullYear(),
-    category,
-    summary: sanitizeHtml(summary),
-    coverImage,
-    contentHtml: sanitizeHtml(contentHtml),
-    bodyParagraphs: (bodyParagraphs.length > 0 ? bodyParagraphs : [summary]).map((p: string) => sanitizeHtml(p)),
-    images,
-    bulletPoints,
-    author,
-    readTime,
-    featured: Boolean(featured),
-    order: Number(order) || 0,
-  });
-
-  revalidatePath('/news');
-  revalidatePath(`/news/${article.slug}`);
-
-  return NextResponse.json({ success: true, article }, { status: 201 });
 }

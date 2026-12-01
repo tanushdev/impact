@@ -37,36 +37,41 @@ export async function GET(req: NextRequest, { params }: Context) {
 // PATCH update article
 export async function PATCH(req: NextRequest, { params }: Context) {
   if (!isAdminAuthenticated(req)) return unauthorized();
-  const conn = await connectToDatabase();
-  if (!conn) {
-    return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
-  }
+  try {
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
+    }
 
-  const body = await req.json();
-  if (body.contentHtml) {
-    body.contentHtml = sanitizeHtml(body.contentHtml);
-  }
-  if (body.summary) {
-    body.summary = sanitizeHtml(body.summary);
-  }
-  if (Array.isArray(body.bodyParagraphs)) {
-    body.bodyParagraphs = body.bodyParagraphs.map((p: string) => sanitizeHtml(p));
-  }
-  const isObjectId = /^[0-9a-fA-F]{24}$/.test(params.id);
+    const body = await req.json();
+    if (body.contentHtml) {
+      body.contentHtml = sanitizeHtml(body.contentHtml);
+    }
+    if (body.summary) {
+      body.summary = sanitizeHtml(body.summary);
+    }
+    if (Array.isArray(body.bodyParagraphs)) {
+      body.bodyParagraphs = body.bodyParagraphs.map((p: string) => sanitizeHtml(p));
+    }
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(params.id);
 
-  let article = null;
-  if (isObjectId) {
-    article = await News.findByIdAndUpdate(params.id, body, { new: true });
-  } else {
-    article = await News.findOneAndUpdate({ slug: params.id }, body, { new: true });
+    let article = null;
+    if (isObjectId) {
+      article = await News.findByIdAndUpdate(params.id, body, { new: true });
+    } else {
+      article = await News.findOneAndUpdate({ slug: params.id }, body, { new: true });
+    }
+
+    if (!article) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
+
+    revalidatePath('/news');
+    revalidatePath(`/news/${article.slug}`);
+
+    return NextResponse.json({ success: true, article });
+  } catch (err: any) {
+    console.error('Error updating news article:', err);
+    return NextResponse.json({ success: false, message: err?.message || 'Failed to update article' }, { status: 500 });
   }
-
-  if (!article) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
-
-  revalidatePath('/news');
-  revalidatePath(`/news/${article.slug}`);
-
-  return NextResponse.json({ success: true, article });
 }
 
 // DELETE article

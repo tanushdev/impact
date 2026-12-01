@@ -215,21 +215,72 @@ export default function ArticleFormPage() {
     insertFormatting(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[#007580] underline font-medium hover:text-[#70B83A]">`, '</a>', 'link text');
   };
 
+  // Compress large images client-side so base64 payloads stay well under Vercel's 4.5MB limit
+  const compressImageIfNeeded = async (file: File): Promise<File> => {
+    if (file.size <= 700 * 1024) return file;
+    return new Promise((resolve) => {
+      const img = new window.Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const MAX_DIM = 1600;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(file);
+        ctx.drawImage(img, 0, 0, width, height);
+        const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) return resolve(file);
+            resolve(new File([blob], file.name, { type: outMime }));
+          },
+          outMime,
+          0.82
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  };
+
   // Image Upload Handler
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
     setUploadingCover(true);
-    const fd = new FormData();
-    fd.append('file', file);
-
     try {
+      const file = await compressImageIfNeeded(rawFile);
+      const fd = new FormData();
+      fd.append('file', file);
+
       const res = await fetch('/api/admin/upload', {
         method: 'POST',
         body: fd,
       });
-      const data = await res.json();
+      if (res.status === 413) {
+        alert('Image is too large for upload (max 4MB). Please choose a smaller image.');
+        return;
+      }
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        alert(`Upload failed (HTTP ${res.status}).`);
+        return;
+      }
       if (data.success && data.url) {
         set('coverImage', data.url);
       } else {
@@ -304,7 +355,22 @@ export default function ArticleFormPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      if (res.status === 413) {
+        setError('Article payload is too large (over 4.5MB). Please use a smaller cover image or fewer embedded images.');
+        setSaving(false);
+        return;
+      }
+
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        setError(`Server error (HTTP ${res.status}). Please try again.`);
+        setSaving(false);
+        return;
+      }
+
       if (data.success) {
         router.push('/admin/news');
       } else {
