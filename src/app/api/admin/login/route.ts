@@ -71,8 +71,8 @@ export async function POST(req: NextRequest) {
   }
 
   const { username, password } = body;
-  const adminUsername = process.env.CMS_ADMIN_USERNAME || 'admin';
-  const adminPassword = process.env.CMS_ADMIN_PASSWORD || 'impact2026admin';
+  const adminUsername = (process.env.CMS_ADMIN_USERNAME || 'admin').trim();
+  const adminPassword = (process.env.CMS_ADMIN_PASSWORD || 'impact2026admin').trim();
 
   // Constant-time username & password comparison
   const isUsernameValid =
