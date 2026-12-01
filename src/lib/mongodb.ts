@@ -26,7 +26,7 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      serverSelectionTimeoutMS: 3000, // Quick timeout to prevent UI hanging if DB is offline
+      serverSelectionTimeoutMS: 8000, // Allow sufficient time for Atlas serverless cold starts
     };
 
     cached.promise = mongoose
