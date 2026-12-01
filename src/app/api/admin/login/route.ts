@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/adminAuth';
+import { createSessionToken, SESSION_COOKIE_NAME, SessionUser } from '@/lib/adminAuth';
+import { connectToDatabase } from '@/lib/mongodb';
+import AdminUser from '@/models/AdminUser';
+import { verifyPassword } from '@/lib/passwordHash';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,14 +85,53 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Constant-time username & password comparison
-  const isUsernameValid =
-    typeof username === 'string' && safeCompare(username.trim(), adminUsername);
-  const isPasswordValid =
-    typeof password === 'string' && safeCompare(password, adminPassword);
-  const isValid = isUsernameValid && isPasswordValid;
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  const cleanPassword = typeof password === 'string' ? password : '';
 
-  if (!isValid) {
+  let sessionUser: SessionUser | null = null;
+
+  // 1. Check Master Admin credentials (from environment)
+  const isMasterMatch =
+    safeCompare(cleanUsername, adminUsername) &&
+    safeCompare(cleanPassword, adminPassword);
+
+  if (isMasterMatch) {
+    sessionUser = {
+      userId: 'master-admin',
+      username: adminUsername,
+      fullName: 'Master Administrator',
+      role: 'admin',
+      roleTitle: 'Super Admin',
+    };
+  } else if (cleanUsername && cleanPassword) {
+    // 2. Check Employee Account in MongoDB
+    try {
+      const conn = await connectToDatabase();
+      if (conn) {
+        const employee = await AdminUser.findOne({
+          username: cleanUsername.toLowerCase(),
+        }).lean();
+
+        if (
+          employee &&
+          employee.isActive !== false &&
+          verifyPassword(cleanPassword, employee.passwordHash)
+        ) {
+          sessionUser = {
+            userId: String(employee._id),
+            username: employee.username,
+            fullName: employee.fullName,
+            role: 'employee',
+            roleTitle: employee.roleTitle || 'Employee',
+          };
+        }
+      }
+    } catch (err) {
+      console.error('Employee login lookup error:', err);
+    }
+  }
+
+  if (!sessionUser) {
     // Record failed attempt
     const current = loginAttempts.get(ip) || { failedAttempts: 0, lockedUntil: 0 };
     current.failedAttempts += 1;
@@ -113,10 +155,10 @@ export async function POST(req: NextRequest) {
   // Successful login: reset failed attempts for this IP
   loginAttempts.delete(ip);
 
-  // Generate cryptographically signed HMAC token
-  const token = await createSessionToken();
+  // Generate cryptographically signed HMAC token embedding user identity
+  const token = await createSessionToken(sessionUser);
 
-  const response = NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true, user: sessionUser });
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

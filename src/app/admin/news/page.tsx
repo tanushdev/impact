@@ -24,6 +24,12 @@ import {
   Calendar,
   Clock,
   User,
+  Users,
+  ShieldCheck,
+  UserPlus,
+  EyeOff,
+  CheckCircle2,
+  Ban,
 } from 'lucide-react';
 import { renderRichContent } from '@/lib/contentRenderer';
 
@@ -37,6 +43,31 @@ interface NewsItem {
   summary: string;
   featured: boolean;
   order: number;
+  createdByUsername?: string;
+  createdByName?: string;
+  createdByRole?: string;
+  updatedByUsername?: string;
+  updatedByName?: string;
+}
+
+interface CurrentUser {
+  userId: string;
+  username: string;
+  fullName: string;
+  role: 'admin' | 'employee';
+  roleTitle: string;
+}
+
+interface EmployeeAccount {
+  _id: string;
+  username: string;
+  fullName: string;
+  roleTitle: string;
+  department: string;
+  email?: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
 }
 
 const CATEGORY_STYLES: Record<string, { bg: string; text: string; border: string }> = {
@@ -52,7 +83,40 @@ export default function AdminNewsDashboard() {
   const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
   const [previewArticle, setPreviewArticle] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [activeTab, setActiveTab] = useState<'news' | 'employees'>('news');
+
+  // Employee management state (Master Admin only)
+  const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [empForm, setEmpForm] = useState({
+    fullName: '',
+    username: '',
+    password: '',
+    roleTitle: 'Media & Communications',
+    department: 'Corporate Communications',
+    email: '',
+  });
+  const [showEmpPw, setShowEmpPw] = useState(false);
+  const [empSubmitting, setEmpSubmitting] = useState(false);
+  const [empFeedback, setEmpFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
   const router = useRouter();
+
+  const fetchEmployees = useCallback(async () => {
+    setEmployeesLoading(true);
+    try {
+      const res = await fetch('/api/admin/users', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setEmployees(data.users || []);
+      }
+    } catch (err) {
+      console.error('Error fetching employees:', err);
+    } finally {
+      setEmployeesLoading(false);
+    }
+  }, []);
 
   const fetchNews = useCallback(async () => {
     setLoading(true);
@@ -72,8 +136,83 @@ export default function AdminNewsDashboard() {
   }, [router]);
 
   useEffect(() => {
+    fetch('/api/admin/me', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.user) {
+          setCurrentUser(data.user);
+          if (data.user.role === 'admin') {
+            fetchEmployees();
+          }
+        }
+      })
+      .catch(() => {});
     fetchNews();
-  }, [fetchNews]);
+  }, [fetchNews, fetchEmployees]);
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmpFeedback(null);
+    setEmpSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(empForm),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setEmployees((prev) => [data.user, ...prev]);
+        setEmpForm({
+          fullName: '',
+          username: '',
+          password: '',
+          roleTitle: 'Media & Communications',
+          department: 'Corporate Communications',
+          email: '',
+        });
+        setEmpFeedback({
+          type: 'success',
+          text: `Employee account "@${data.user.username}" created for ${data.user.fullName}.`,
+        });
+      } else {
+        setEmpFeedback({ type: 'error', text: data.message || 'Failed to create employee.' });
+      }
+    } catch {
+      setEmpFeedback({ type: 'error', text: 'Network error while creating employee.' });
+    } finally {
+      setEmpSubmitting(false);
+    }
+  };
+
+  const toggleEmployeeActive = async (emp: EmployeeAccount) => {
+    try {
+      const res = await fetch(`/api/admin/users/${emp._id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !emp.isActive }),
+      });
+      if (res.ok) {
+        setEmployees((prev) =>
+          prev.map((e) => (e._id === emp._id ? { ...e, isActive: !emp.isActive } : e))
+        );
+      }
+    } catch (err) {
+      console.error('Toggle employee status failed:', err);
+    }
+  };
+
+  const deleteEmployee = async (emp: EmployeeAccount) => {
+    if (!confirm(`Remove employee account "${emp.fullName}" (@${emp.username})?`)) return;
+    try {
+      const res = await fetch(`/api/admin/users/${emp._id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setEmployees((prev) => prev.filter((e) => e._id !== emp._id));
+      }
+    } catch (err) {
+      console.error('Delete employee failed:', err);
+    }
+  };
 
   const handleDelete = async (id: string, title: string) => {
     if (!confirm(`Are you sure you want to delete this article?\n\n"${title}"\n\nThis action cannot be undone.`)) return;
@@ -163,6 +302,20 @@ export default function AdminNewsDashboard() {
         </div>
 
         <div className="flex items-center gap-3">
+          {currentUser && (
+            <div className="hidden lg:flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-[#F8FAF8] border border-gray-200/90 text-xs">
+              <div className="w-6 h-6 rounded-lg bg-[#F0FDF4] text-[#70B83A] flex items-center justify-center">
+                {currentUser.role === 'admin' ? <ShieldCheck size={14} /> : <User size={14} />}
+              </div>
+              <div className="leading-tight">
+                <span className="font-bold text-[#141C16] block">{currentUser.fullName}</span>
+                <span className="text-[11px] text-gray-500">
+                  @{currentUser.username} &bull; {currentUser.role === 'admin' ? 'Master Admin' : currentUser.roleTitle}
+                </span>
+              </div>
+            </div>
+          )}
+
           <button
             onClick={fetchNews}
             className="p-2.5 rounded-xl text-gray-500 hover:text-[#141C16] hover:bg-gray-100 transition-colors cursor-pointer"
@@ -191,6 +344,242 @@ export default function AdminNewsDashboard() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 md:px-10 py-8 space-y-8">
+        {/* Master Admin Section Switcher */}
+        {currentUser?.role === 'admin' && (
+          <div className="flex flex-wrap items-center gap-2 bg-white border border-gray-200/90 rounded-2xl p-2 shadow-xs w-fit">
+            <button
+              onClick={() => setActiveTab('news')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === 'news'
+                  ? 'bg-[#70B83A] text-white shadow-xs'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Newspaper size={15} />
+              <span>News &amp; Media ({news.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('employees')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === 'employees'
+                  ? 'bg-[#70B83A] text-white shadow-xs'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Users size={15} />
+              <span>Employee Accounts ({employees.length})</span>
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'employees' && currentUser?.role === 'admin' ? (
+          <div className="space-y-8">
+            {/* Create Employee Form Card */}
+            <div className="bg-white border border-gray-200/90 rounded-2xl p-6 md:p-8 shadow-xs">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center text-[#70B83A]">
+                  <UserPlus size={18} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-[#141C16]">Create Employee Login</h2>
+                  <p className="text-xs text-gray-500">
+                    Add credentials and profile details for team members. Every article they create will be attributed to them in this admin panel.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleCreateEmployee} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Employee Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={empForm.fullName}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, fullName: e.target.value }))}
+                    placeholder="e.g. Sarah Jenkins"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Username *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={empForm.username}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, username: e.target.value }))}
+                    placeholder="e.g. sarah.jenkins"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Password * (min 6 chars)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showEmpPw ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={empForm.password}
+                      onChange={(e) => setEmpForm((p) => ({ ...p, password: e.target.value }))}
+                      placeholder="Set employee password"
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEmpPw(!showEmpPw)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      {showEmpPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Role / Job Title
+                  </label>
+                  <input
+                    type="text"
+                    value={empForm.roleTitle}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, roleTitle: e.target.value }))}
+                    placeholder="e.g. Communications Officer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={empForm.department}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, department: e.target.value }))}
+                    placeholder="e.g. Corporate Communications"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Work Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={empForm.email}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="e.g. sarah@impactenergies.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+
+                {empFeedback && (
+                  <div
+                    className={`md:col-span-3 p-3.5 rounded-xl text-sm border ${
+                      empFeedback.type === 'success'
+                        ? 'bg-[#F0FDF4] border-[#DCFCE7] text-[#2E7D32]'
+                        : 'bg-red-50 border-red-200 text-red-700'
+                    }`}
+                  >
+                    {empFeedback.text}
+                  </div>
+                )}
+
+                <div className="md:col-span-3 flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={empSubmitting}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#70B83A] hover:bg-[#5E942D] text-white font-semibold text-sm rounded-xl transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
+                  >
+                    <UserPlus size={15} />
+                    <span>{empSubmitting ? 'Creating Account…' : 'Create Employee Account'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Employees List Table */}
+            <div className="bg-white border border-gray-200/90 rounded-2xl shadow-xs overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-200/80 flex items-center justify-between">
+                <h3 className="font-bold text-[#141C16]">Registered Employee Accounts</h3>
+                <button
+                  onClick={fetchEmployees}
+                  className="text-xs font-semibold text-gray-500 hover:text-[#70B83A] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw size={13} className={employeesLoading ? 'animate-spin' : ''} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {employees.length === 0 ? (
+                <div className="py-14 text-center text-gray-500 text-sm">
+                  No employee accounts created yet. Use the form above to add team members.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="bg-gray-50/80 border-b border-gray-200/90 text-xs text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 font-bold">Employee</th>
+                        <th className="px-6 py-3.5 font-bold">Username</th>
+                        <th className="px-6 py-3.5 font-bold">Role &amp; Department</th>
+                        <th className="px-6 py-3.5 font-bold">Status</th>
+                        <th className="px-6 py-3.5 font-bold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {employees.map((emp) => (
+                        <tr key={emp._id} className="hover:bg-[#F9FBFA] transition-colors">
+                          <td className="px-6 py-4">
+                            <p className="font-bold text-[#141C16]">{emp.fullName}</p>
+                            {emp.email && <p className="text-xs text-gray-500">{emp.email}</p>}
+                          </td>
+                          <td className="px-6 py-4 font-mono text-xs text-[#007580] font-semibold">
+                            @{emp.username}
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="text-xs font-semibold text-gray-800">{emp.roleTitle}</p>
+                            <p className="text-xs text-gray-500">{emp.department}</p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <button
+                              onClick={() => toggleEmployeeActive(emp)}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                                emp.isActive
+                                  ? 'bg-[#F0FDF4] text-[#2E7D32] border-[#DCFCE7]'
+                                  : 'bg-gray-100 text-gray-500 border-gray-200'
+                              }`}
+                            >
+                              {emp.isActive ? <CheckCircle2 size={12} /> : <Ban size={12} />}
+                              <span>{emp.isActive ? 'Active' : 'Disabled'}</span>
+                            </button>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <button
+                              onClick={() => deleteEmployee(emp)}
+                              className="p-2 rounded-xl bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 border border-gray-200 transition-colors cursor-pointer"
+                              title="Remove employee"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
           {stats.map((s) => (
@@ -260,6 +649,7 @@ export default function AdminNewsDashboard() {
                     <th className="px-6 py-4 font-bold text-center w-20">Order</th>
                     <th className="px-6 py-4 font-bold">Headline &amp; Slug</th>
                     <th className="px-6 py-4 font-bold">Category</th>
+                    <th className="px-6 py-4 font-bold">Created By</th>
                     <th className="px-6 py-4 font-bold">Date</th>
                     <th className="px-6 py-4 font-bold text-center">Featured</th>
                     <th className="px-6 py-4 font-bold text-right">Actions</th>
@@ -328,6 +718,28 @@ export default function AdminNewsDashboard() {
                           </span>
                         </td>
 
+                        {/* Created By (Admin Audit Attribution) */}
+                        <td className="px-6 py-4">
+                          {item.createdByUsername ? (
+                            <div className="space-y-0.5">
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAF8] border border-gray-200/90 text-xs">
+                                <User size={12} className="text-[#70B83A] shrink-0" />
+                                <span className="font-semibold text-[#141C16]">
+                                  {item.createdByName || item.createdByUsername}
+                                </span>
+                                <span className="text-gray-400 font-mono">
+                                  @{item.createdByUsername}
+                                </span>
+                              </div>
+                              {item.createdByRole && (
+                                <p className="text-[11px] text-gray-400 pl-1">{item.createdByRole}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400 italic">System / Legacy</span>
+                          )}
+                        </td>
+
                         {/* Date */}
                         <td className="px-6 py-4 text-gray-500 text-xs font-medium whitespace-nowrap">
                           {item.date}
@@ -383,6 +795,8 @@ export default function AdminNewsDashboard() {
             </div>
           )}
         </div>
+        </>
+        )}
       </main>
 
       {/* Quick Preview Modal Dialog */}

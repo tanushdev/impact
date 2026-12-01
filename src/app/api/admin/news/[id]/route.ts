@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
-import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { isAdminAuthenticatedAsync, getSessionUser } from '@/lib/adminAuth';
 import { sanitizeHtml } from '@/lib/contentRenderer';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ interface Context {
 
 // GET single article
 export async function GET(req: NextRequest, { params }: Context) {
-  if (!isAdminAuthenticated(req)) return unauthorized();
+  if (!(await isAdminAuthenticatedAsync(req))) return unauthorized();
   const conn = await connectToDatabase();
   if (!conn) {
     return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });
@@ -36,7 +36,8 @@ export async function GET(req: NextRequest, { params }: Context) {
 
 // PATCH update article
 export async function PATCH(req: NextRequest, { params }: Context) {
-  if (!isAdminAuthenticated(req)) return unauthorized();
+  const sessionUser = await getSessionUser(req);
+  if (!sessionUser) return unauthorized();
   try {
     const conn = await connectToDatabase();
     if (!conn) {
@@ -53,6 +54,9 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     if (Array.isArray(body.bodyParagraphs)) {
       body.bodyParagraphs = body.bodyParagraphs.map((p: string) => sanitizeHtml(p));
     }
+    // Always stamp server-verified updater identity
+    body.updatedByUsername = sessionUser.username;
+    body.updatedByName = sessionUser.fullName;
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(params.id);
 
     let article = null;
@@ -76,7 +80,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 
 // DELETE article
 export async function DELETE(req: NextRequest, { params }: Context) {
-  if (!isAdminAuthenticated(req)) return unauthorized();
+  if (!(await isAdminAuthenticatedAsync(req))) return unauthorized();
   const conn = await connectToDatabase();
   if (!conn) {
     return NextResponse.json({ success: false, message: 'Database connection unavailable' }, { status: 503 });

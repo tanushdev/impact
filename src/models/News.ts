@@ -22,6 +22,11 @@ export interface INews extends Document {
   readTime?: string;
   featured?: boolean;
   order: number;
+  createdByUsername?: string;
+  createdByName?: string;
+  createdByRole?: string;
+  updatedByUsername?: string;
+  updatedByName?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -52,6 +57,11 @@ const NewsSchema: Schema = new Schema(
     readTime: { type: String, default: '3 min read' },
     featured: { type: Boolean, default: false },
     order: { type: Number, default: 0 },
+    createdByUsername: { type: String, default: '' },
+    createdByName: { type: String, default: '' },
+    createdByRole: { type: String, default: '' },
+    updatedByUsername: { type: String, default: '' },
+    updatedByName: { type: String, default: '' },
   },
   {
     timestamps: true,

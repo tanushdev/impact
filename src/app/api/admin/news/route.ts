@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
-import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { isAdminAuthenticatedAsync, getSessionUser } from '@/lib/adminAuth';
 import { sanitizeHtml } from '@/lib/contentRenderer';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ function slugify(title: string): string {
 
 // GET all news items for admin
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthenticated(req)) return unauthorized();
+  if (!(await isAdminAuthenticatedAsync(req))) return unauthorized();
 
   try {
     const conn = await connectToDatabase();
@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
 
 // POST create new article
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthenticated(req)) return unauthorized();
+  const sessionUser = await getSessionUser(req);
+  if (!sessionUser) return unauthorized();
 
   try {
     const body = await req.json();
@@ -106,6 +107,11 @@ export async function POST(req: NextRequest) {
       readTime,
       featured: Boolean(featured),
       order: Number(order) || 0,
+      createdByUsername: sessionUser.username,
+      createdByName: sessionUser.fullName,
+      createdByRole: sessionUser.role === 'admin' ? 'Admin' : (sessionUser.roleTitle || 'Employee'),
+      updatedByUsername: sessionUser.username,
+      updatedByName: sessionUser.fullName,
     });
 
     revalidatePath('/news');
