@@ -83,15 +83,6 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link
-                  href="/investors"
-                  className="inline-flex items-center gap-1.5 hover:text-[#007580] transition-colors"
-                >
-                  <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-                  Investors
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/news"
                   className="inline-flex items-center gap-1.5 hover:text-[#007580] transition-colors"
                 >
@@ -129,10 +120,10 @@ export const Footer: React.FC = () => {
                   <Mail className="w-4 h-4 text-white" />
                 </div>
                 <a
-                  href="mailto:info@impactenergies.com"
+                  href="mailto:info.iel@impactenergies.com"
                   className="hover:text-[#007580] transition-colors break-all font-medium"
                 >
-                  info@impactenergies.com
+                  info.iel@impactenergies.com
                 </a>
               </div>
 

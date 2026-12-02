@@ -193,8 +193,8 @@ export default function CookiesPolicyPage() {
             </div>
             <p>
               If you have any questions about our use of cookies or tracking technologies, please contact us by email at{' '}
-              <a href="mailto:info@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
-                info@impactenergies.com
+              <a href="mailto:info.iel@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
+                info.iel@impactenergies.com
               </a>{' '}
               or write to our registered office:
             </p>

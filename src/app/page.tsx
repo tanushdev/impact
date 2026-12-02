@@ -253,7 +253,7 @@ export default function HomePage() {
                 transition={{ duration: 0.7, delay: 0.2, ease: transitionEase }}
                 className="text-[15px] md:text-base text-gray-600 leading-relaxed font-normal max-w-xl pt-2"
               >
-                Impact is a committed to the highest standard of health and safety and to protect the biological integrity of the environment in which we operate.
+                Impact is committed to the highest standard of health and safety and to protect the biological integrity of the environment in which we operate.
               </motion.p>
             </div>
           </div>

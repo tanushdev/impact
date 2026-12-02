@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { FileText, Download, CheckCircle } from 'lucide-react';
+import { CheckCircle } from 'lucide-react';
 
 export default function CorporateResponsibilityPage() {
   const [activeTab, setActiveTab] = useState('anti-bribery');
@@ -13,8 +13,7 @@ export default function CorporateResponsibilityPage() {
     { id: 'anti-bribery', label: 'Anti-Bribery and Corruption' },
     { id: 'whistleblowing', label: 'Whistleblowing' },
     { id: 'safety', label: 'Safety' },
-    { id: 'community', label: 'Community' },
-    { id: 'environmental', label: 'Environmental' },
+    { id: 'environment-community', label: 'Environment and Community' },
   ];
 
   const handleTabClick = (id: string) => {
@@ -137,31 +136,6 @@ export default function CorporateResponsibilityPage() {
               </ul>
             </div>
           </div>
-
-          {/* Policy Document Card (Matching Figma Screenshot) */}
-          <div className="p-6 rounded-2xl border border-gray-200 bg-[#FAFBF9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#007580] flex-shrink-0">
-                <FileText className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-bold text-[#141C16] text-[16px]">
-                  Anti-Bribery and Corruption Policy
-                </h4>
-                <p className="text-[15px] text-gray-500">Official governance and compliance document (PDF)</p>
-              </div>
-            </div>
-            <a
-              href="/documents/Impact-Oil-Gas-Anti-Bribery-and-Corruption-Policy-2018.pdf"
-              download="Impact-Oil-Gas-Anti-Bribery-and-Corruption-Policy-2018.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[15px] font-semibold text-white bg-[#007580] hover:bg-[#005B64] transition-colors self-start sm:self-center shadow-xs cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download (PDF)</span>
-            </a>
-          </div>
         </section>
 
         {/* Section 2: Whistleblowing */}
@@ -189,31 +163,6 @@ export default function CorporateResponsibilityPage() {
             <p>
               Reports may be submitted completely anonymously through dedicated third-party reporting lines. Every submission is investigated impartially by the Audit and Compliance Committee with strict protections guaranteed for genuine whistleblowers.
             </p>
-          </div>
-
-          {/* Whistleblowing Document Card */}
-          <div className="p-6 rounded-2xl border border-gray-200 bg-[#FAFBF9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#70B83A] flex-shrink-0">
-                <FileText className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-bold text-[#141C16] text-[16px]">
-                  Whistleblowing Policy &amp; Procedure
-                </h4>
-                <p className="text-[15px] text-gray-500">Confidential grievance reporting guidelines (PDF)</p>
-              </div>
-            </div>
-            <a
-              href="/documents/250501-Impact-Oil-Gas-Whistleblowing-Policy.pdf"
-              download="250501-Impact-Oil-Gas-Whistleblowing-Policy.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[15px] font-semibold text-white bg-[#007580] hover:bg-[#005B64] transition-colors self-start sm:self-center shadow-xs cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download (PDF)</span>
-            </a>
           </div>
         </section>
 
@@ -244,55 +193,30 @@ export default function CorporateResponsibilityPage() {
 
           <div className="space-y-5 text-[15px] text-gray-700 leading-relaxed font-normal">
             <p>
-              Offshore deep-water exploration requires uncompromising commitment to health, safety, and security. We maintain comprehensive Emergency Response Plans (ERPs) in coordination with joint venture operators TotalEnergies and Shell, incorporating rigorous contingency protocols for marine operations.
+              The personal Health and Safety of Impact’s workforce is prioritised across all of Impact’s business and operational activities, where safety awareness is embedded as a core value within our organisation’s culture, and all individuals involved in company activities understand and share responsibilities related to safety practices. Health and safety considerations are prioritised in Impact’s business planning and decision making. Impact applies its duty of care and health and safety expectations to all contractors, subcontractors and suppliers to establish a safe working environment that minimises the potential for injury to people or damage to assets and provides assurance mechanisms to guarantee safe and reliable operations.
             </p>
             <p>
-              All seismic survey vessels and deep-water drillships undergo exhaustive safety audits prior to commissioning, verifying international maritime safety certifications and strict crew welfare standards.
+              Impact’s health and safety management system ensures its system practices are in line with the current levels of activity and international best practise guidelines, and robust enough in creating effective controls to protect Impact employees and operations from major threats.
+            </p>
+            <p>
+              Impact’s health and safety management system adheres to all applicable occupational health and safety guidelines of the International Association of Oil and Gas Producers (IOGP), the International Association Geophysical Contractors (IAGC), and other relevant industry guidelines which relate to the occupational health and safety hazards of its operations. Impact’s health and safety management system is also designed to link with the equivalent management systems of other companies, including contractors, where Impact recognises the importance of interfacing with such systems in a manner which provides a seamless structure for managing individual projects.
             </p>
           </div>
         </section>
 
-        {/* Section 4: Community */}
-        <section id="community" className="scroll-mt-32 space-y-8 pt-8 border-t border-gray-200">
+        {/* Section 4: Environment and Community */}
+        <section id="environment-community" className="scroll-mt-32 space-y-8 pt-8 border-t border-gray-200">
           <div className="flex items-center gap-3">
             <span className="w-3.5 h-3.5 rounded-full bg-[#70B83A] inline-block" />
             <h2 className="text-2xl sm:text-3xl font-bold text-[#141C16] tracking-tight">
-              Community
-            </h2>
-          </div>
-
-          <div className="relative w-full h-[280px] sm:h-[340px] md:h-[400px] rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-            <Image
-              src="/images/figma/cr-community.png"
-              alt="Community Engagement"
-              fill
-              className="object-cover object-center"
-            />
-          </div>
-
-          <div className="space-y-5 text-[15px] text-gray-700 leading-relaxed font-normal">
-            <p>
-              Impact believes in building meaningful, respectful partnerships with local coastal communities, fishing associations, and regional stakeholders across South Africa and Namibia.
-            </p>
-            <p>
-              We prioritize active stakeholder consultation, holding open information sessions and maintaining dedicated community liaison channels prior to launching any offshore operational survey. Through joint venture programs, we contribute directly to local capacity building, skills development, and educational initiatives.
-            </p>
-          </div>
-        </section>
-
-        {/* Section 5: Environmental */}
-        <section id="environmental" className="scroll-mt-32 space-y-8 pt-8 border-t border-gray-200">
-          <div className="flex items-center gap-3">
-            <span className="w-3.5 h-3.5 rounded-full bg-[#10CFC9] inline-block" />
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#141C16] tracking-tight">
-              Environmental
+              Environment and Community
             </h2>
           </div>
 
           <div className="relative w-full h-[280px] sm:h-[340px] md:h-[400px] rounded-2xl overflow-hidden shadow-sm border border-gray-100">
             <Image
               src="/images/figma/cr-environmental.png"
-              alt="Environmental Preservation"
+              alt="Environment and Community"
               fill
               className="object-cover object-center"
             />
@@ -300,10 +224,19 @@ export default function CorporateResponsibilityPage() {
 
           <div className="space-y-5 text-[15px] text-gray-700 leading-relaxed font-normal">
             <p>
-              Impact conducts exhaustive Environmental Impact Assessments (EIAs) and Environmental Management Programmes (EMPrs) approved by competent national petroleum regulators.
+              Impact continues in its efforts as an environmentally conscious operator through prioritisation of environmental and societal considerations in the planning and development of operations, as we seek to protect the biological integrity of the environment in which we operate and minimise interference and disruption to neighbouring offshore activities.
             </p>
             <p>
-              During all marine acoustic surveys, dedicated certified Marine Mammal Observers (MMOs) and Passive Acoustic Monitoring (PAM) operators are stationed on survey vessels around the clock. Operations adhere strictly to pre-defined exclusion zones, soft-start protocols, and mandatory shutdown requirements to safeguard marine biodiversity and protected species.
+              Protecting the environment’s biological integrity in which we operate is integral to our way of working. Impact is committed to delivering value to the business in an environmentally responsible manner that promotes openness, transparency, accountability and collaboration with people and institutions who have a unique and comprehensive understanding of their local environment.
+            </p>
+            <p>
+              Impact has implemented a successful Environmental and Social Management System in the organisation to track environmental and social project performance, on-board health, safety and environment activities, waste management controls and comprehensive communication plans with fisheries and other sea users across all its projects. This is tracked and monitored against identified criteria set out within our Operations Health, Safety, Environmental and Management System.
+            </p>
+            <p>
+              Impact has worked with many different stakeholders, industries, communities and organisations, in an open and transparent manner, to safeguard and maintain the integrity of the offshore environment in which we operate. We engage proactively and collaboratively with stakeholders through a science-driven approach to address the environmental and social effects of our operations and promote multi-use management solutions for effective co-existence of offshore activities.
+            </p>
+            <p>
+              Impact work with contractors that adopt industry-leading environmental management systems and define environmental accountability and expectations from the onset of planning for operations. We also actively promote localisation of the industry within countries of operation and seek to contribute towards local solutions and priorities through the promotion of skills development, data sharing, capacity building and local procurement, where these meet international standards.
             </p>
           </div>
 

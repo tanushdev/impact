@@ -209,19 +209,7 @@ export const Header: React.FC = () => {
             </button>
           </div>
 
-          {/* 3. INVESTORS HEADER (Slide 3) */}
-          <Link
-            href="/investors"
-            className={`text-[16px] transition-colors duration-200 ${
-              isInvestorsActive
-                ? 'text-white font-medium'
-                : 'text-gray-200/90 hover:text-white font-normal'
-            }`}
-          >
-            Investors
-          </Link>
-
-          {/* 4. NEWS & MEDIA */}
+          {/* 3. NEWS & MEDIA */}
           <Link
             href="/news"
             className={`text-[16px] transition-colors duration-200 ${
@@ -327,10 +315,10 @@ export const Header: React.FC = () => {
               {/* Bottom Bar */}
               <div className="bg-[#F8FAF9] px-8 py-3.5 border-t border-gray-100 flex items-center justify-end">
                 <a
-                  href="mailto:info@impactenergies.com"
+                  href="mailto:info.iel@impactenergies.com"
                   className="text-[15px] font-semibold text-[#6AA335] hover:text-[#538727] hover:underline transition-colors"
                 >
-                  info@impactenergies.com
+                  info.iel@impactenergies.com
                 </a>
               </div>
             </div>
@@ -459,17 +447,6 @@ export const Header: React.FC = () => {
                   )}
                 </div>
 
-                {/* Investors Link */}
-                <Link
-                  href="/investors"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block text-[16px] py-1 font-medium transition-colors ${
-                    isInvestorsActive ? 'text-[#10CFC9]' : 'text-gray-300 hover:text-white'
-                  }`}
-                >
-                  Investors
-                </Link>
-
                 {/* News & Media Link */}
                 <Link
                   href="/news"
@@ -495,7 +472,7 @@ export const Header: React.FC = () => {
 
             <div className="pt-6 border-t border-white/10 text-[15px] text-gray-400 space-y-2">
               <p>Impact Energies</p>
-              <p className="text-[15px] text-gray-400">info@impactenergies.com</p>
+              <p className="text-[15px] text-gray-400">info.iel@impactenergies.com</p>
             </div>
           </div>
         </div>

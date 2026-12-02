@@ -1,9 +1,9 @@
 import * as brevo from '@getbrevo/brevo';
 
 const brevoApiKey = process.env.BREVO_API_KEY;
-const senderEmail = process.env.BREVO_SENDER_EMAIL || 'info@impactenergies.com';
+const senderEmail = process.env.BREVO_SENDER_EMAIL || 'info.iel@impactenergies.com';
 const senderName = process.env.BREVO_SENDER_NAME || 'Impact Energies';
-const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info@impactenergies.com';
+const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info.iel@impactenergies.com';
 
 const apiInstance = new brevo.TransactionalEmailsApi();
 if (brevoApiKey) {

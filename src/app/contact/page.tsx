@@ -130,10 +130,10 @@ export default function ContactPage() {
                   <div className="pt-2 border-t border-gray-100">
                     <span className="text-[11px] text-gray-400 block font-medium">Email</span>
                     <a
-                      href="mailto:info@impactenergies.com"
+                      href="mailto:info.iel@impactenergies.com"
                       className="text-xs md:text-sm font-semibold text-[#007580] hover:underline break-all"
                     >
-                      info@impactenergies.com
+                      info.iel@impactenergies.com
                     </a>
                   </div>
                 </div>
@@ -148,10 +148,10 @@ export default function ContactPage() {
                       Investor Relations &amp; PR
                     </span>
                     <a
-                      href="mailto:ir@impactenergies.com"
+                      href="mailto:ir.iel@impactenergies.com"
                       className="text-xs md:text-sm font-semibold text-[#007580] hover:underline break-all"
                     >
-                      ir@impactenergies.com
+                      ir.iel@impactenergies.com
                     </a>
                   </div>
                   <p className="text-[13px] md:text-[15px] text-gray-500 leading-snug pt-1">

@@ -73,12 +73,6 @@ export default function SitemapPage() {
           description: 'Environmental stewardship, safety, and community commitments.',
           icon: Leaf,
         },
-        {
-          name: 'Investors & Shareholder Area',
-          href: '/investors',
-          description: 'Investor relations, shareholder login, and private circulars portal.',
-          icon: Shield,
-        },
       ],
     },
     {

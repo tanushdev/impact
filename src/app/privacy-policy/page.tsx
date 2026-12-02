@@ -73,8 +73,8 @@ export default function PrivacyPolicyPage() {
                 Contact
               </Link>{' '}
               page if you wish to write to us or call us. Please feel free to also contact us by email at{' '}
-              <a href="mailto:info@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
-                info@impactenergies.com
+              <a href="mailto:info.iel@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
+                info.iel@impactenergies.com
               </a>{' '}
               at any time if you have questions about this Policy.
             </p>
@@ -113,8 +113,8 @@ export default function PrivacyPolicyPage() {
             </div>
             <p>
               If you’ve signed up to receive emails from us, we will contact you by email with updates about Impact Energies. You may unsubscribe at any time by clicking the unsubscribe link on one of the emails, or by emailing{' '}
-              <a href="mailto:info@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
-                info@impactenergies.com
+              <a href="mailto:info.iel@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
+                info.iel@impactenergies.com
               </a>
               . We will not use your personal information for any other purpose.
             </p>
@@ -156,8 +156,8 @@ export default function PrivacyPolicyPage() {
             </p>
             <p>
               If you are a Shareholder, your account in the Shareholder area will be kept active as long as you wish to receive Shareholder communications. In the case of newsletters, you may opt out at any time by following the process on any email from us to unsubscribe, or by contacting us at{' '}
-              <a href="mailto:info@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
-                info@impactenergies.com
+              <a href="mailto:info.iel@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
+                info.iel@impactenergies.com
               </a>
               .
             </p>
@@ -175,8 +175,8 @@ export default function PrivacyPolicyPage() {
             </div>
             <p>
               You have rights relating to your personal information. Please contact{' '}
-              <a href="mailto:info@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
-                info@impactenergies.com
+              <a href="mailto:info.iel@impactenergies.com" className="text-[#007580] font-semibold hover:underline">
+                info.iel@impactenergies.com
               </a>{' '}
               if you wish to use these rights, such as making a request for your personal information, or asking us to update or delete your personal information.
             </p>

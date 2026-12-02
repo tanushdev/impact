@@ -351,10 +351,10 @@ export default function TermsAndConditionsPage() {
                 <div className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-[#6AA335] flex-shrink-0" />
                   <a
-                    href="mailto:info@impactenergies.com"
+                    href="mailto:info.iel@impactenergies.com"
                     className="font-medium text-[#007580] hover:underline"
                   >
-                    info@impactenergies.com
+                    info.iel@impactenergies.com
                   </a>
                 </div>
               </div>
