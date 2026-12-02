@@ -90,44 +90,69 @@ export async function POST(req: NextRequest) {
 
   let sessionUser: SessionUser | null = null;
 
-  // 1. Check Master Admin credentials (from environment)
-  const isMasterMatch =
-    safeCompare(cleanUsername, adminUsername) &&
-    safeCompare(cleanPassword, adminPassword);
-
-  if (isMasterMatch) {
-    sessionUser = {
-      userId: 'master-admin',
-      username: adminUsername,
-      fullName: 'Master Administrator',
-      role: 'admin',
-      roleTitle: 'Super Admin',
-    };
-  } else if (cleanUsername && cleanPassword) {
-    // 2. Check Employee Account in MongoDB
+  // 1. Check MongoDB first (supports Master Admin DB credential override & Employee accounts)
+  let hasDbMasterOverride = false;
+  if (cleanUsername && cleanPassword) {
     try {
       const conn = await connectToDatabase();
       if (conn) {
-        const employee = await AdminUser.findOne({
-          username: cleanUsername.toLowerCase(),
-        }).lean();
+        const masterOverride = await AdminUser.findOne({ role: 'admin' }).lean();
+        if (masterOverride) {
+          hasDbMasterOverride = true;
+          if (
+            safeCompare(cleanUsername.toLowerCase(), masterOverride.username) &&
+            verifyPassword(cleanPassword, masterOverride.passwordHash)
+          ) {
+            sessionUser = {
+              userId: 'master-admin',
+              username: masterOverride.username,
+              fullName: masterOverride.fullName || 'Master Administrator',
+              role: 'admin',
+              roleTitle: 'Super Admin',
+            };
+          }
+        }
 
-        if (
-          employee &&
-          employee.isActive !== false &&
-          verifyPassword(cleanPassword, employee.passwordHash)
-        ) {
-          sessionUser = {
-            userId: String(employee._id),
-            username: employee.username,
-            fullName: employee.fullName,
-            role: 'employee',
-            roleTitle: employee.roleTitle || 'Employee',
-          };
+        if (!sessionUser) {
+          const employee = await AdminUser.findOne({
+            username: cleanUsername.toLowerCase(),
+            role: { $ne: 'admin' },
+          }).lean();
+
+          if (
+            employee &&
+            employee.isActive !== false &&
+            verifyPassword(cleanPassword, employee.passwordHash)
+          ) {
+            sessionUser = {
+              userId: String(employee._id),
+              username: employee.username,
+              fullName: employee.fullName,
+              role: 'employee',
+              roleTitle: employee.roleTitle || 'Employee',
+            };
+          }
         }
       }
     } catch (err) {
-      console.error('Employee login lookup error:', err);
+      console.error('Login DB lookup error:', err);
+    }
+  }
+
+  // 2. Fallback to env Master Admin if no DB override exists
+  if (!sessionUser && !hasDbMasterOverride) {
+    const isMasterMatch =
+      safeCompare(cleanUsername, adminUsername) &&
+      safeCompare(cleanPassword, adminPassword);
+
+    if (isMasterMatch) {
+      sessionUser = {
+        userId: 'master-admin',
+        username: adminUsername,
+        fullName: 'Master Administrator',
+        role: 'admin',
+        roleTitle: 'Super Admin',
+      };
     }
   }
 

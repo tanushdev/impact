@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     if (!conn) {
       return NextResponse.json({ success: false, message: 'Database unavailable' }, { status: 503 });
     }
-    const users = await AdminUser.find({}, { passwordHash: 0 })
+    const users = await AdminUser.find({ role: { $ne: 'admin' } }, { passwordHash: 0 })
       .sort({ createdAt: -1 })
       .lean();
     return NextResponse.json({ success: true, users });

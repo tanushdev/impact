@@ -4,6 +4,7 @@ export interface IAdminUser extends Document {
   username: string;
   passwordHash: string;
   fullName: string;
+  role?: 'admin' | 'employee';
   roleTitle: string;
   department: string;
   email?: string;
@@ -30,6 +31,11 @@ const AdminUserSchema: Schema = new Schema(
       type: String,
       required: true,
       trim: true,
+    },
+    role: {
+      type: String,
+      enum: ['admin', 'employee'],
+      default: 'employee',
     },
     roleTitle: {
       type: String,

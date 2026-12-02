@@ -36,7 +36,39 @@ export async function PATCH(
     if (typeof body.roleTitle === 'string') update.roleTitle = body.roleTitle.trim();
     if (typeof body.department === 'string') update.department = body.department.trim();
     if (typeof body.email === 'string') update.email = body.email.trim();
-    if (typeof body.password === 'string' && body.password.length >= 6) {
+
+    if (typeof body.username === 'string' && body.username.trim()) {
+      const nextUsername = body.username.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,32}$/.test(nextUsername)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Username must be 3-32 characters (letters, numbers, dot, underscore, or hyphen).',
+          },
+          { status: 400 }
+        );
+      }
+      const envMaster = (process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
+      const collision = await AdminUser.findOne({
+        username: nextUsername,
+        _id: { $ne: params.id },
+      });
+      if (collision || nextUsername === envMaster) {
+        return NextResponse.json(
+          { success: false, message: `Username "@${nextUsername}" is already taken.` },
+          { status: 409 }
+        );
+      }
+      update.username = nextUsername;
+    }
+
+    if (typeof body.password === 'string' && body.password.length > 0) {
+      if (body.password.length < 6) {
+        return NextResponse.json(
+          { success: false, message: 'Password must be at least 6 characters.' },
+          { status: 400 }
+        );
+      }
       update.passwordHash = hashPassword(body.password);
     }
 

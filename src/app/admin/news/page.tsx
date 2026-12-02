@@ -30,6 +30,7 @@ import {
   EyeOff,
   CheckCircle2,
   Ban,
+  KeyRound,
 } from 'lucide-react';
 import { renderRichContent } from '@/lib/contentRenderer';
 
@@ -100,6 +101,30 @@ export default function AdminNewsDashboard() {
   const [showEmpPw, setShowEmpPw] = useState(false);
   const [empSubmitting, setEmpSubmitting] = useState(false);
   const [empFeedback, setEmpFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  // Self-service Account Settings state (for both Master Admin & Employees)
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountForm, setAccountForm] = useState({
+    currentPassword: '',
+    newUsername: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [accountSubmitting, setAccountSubmitting] = useState(false);
+  const [accountFeedback, setAccountFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  // Edit Employee Modal state (Master Admin only)
+  const [editingEmp, setEditingEmp] = useState<EmployeeAccount | null>(null);
+  const [editEmpForm, setEditEmpForm] = useState({
+    fullName: '',
+    username: '',
+    password: '',
+    roleTitle: '',
+    department: '',
+    email: '',
+  });
+  const [editEmpSubmitting, setEditEmpSubmitting] = useState(false);
+  const [editEmpFeedback, setEditEmpFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const router = useRouter();
 
@@ -211,6 +236,94 @@ export default function AdminNewsDashboard() {
       }
     } catch (err) {
       console.error('Delete employee failed:', err);
+    }
+  };
+
+  const openAccountModal = () => {
+    setAccountForm({
+      currentPassword: '',
+      newUsername: currentUser?.username || '',
+      newPassword: '',
+      confirmPassword: '',
+    });
+    setAccountFeedback(null);
+    setAccountModalOpen(true);
+  };
+
+  const handleUpdateMyAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAccountFeedback(null);
+    if (accountForm.newPassword && accountForm.newPassword !== accountForm.confirmPassword) {
+      setAccountFeedback({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    setAccountSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: accountForm.currentPassword,
+          newUsername:
+            accountForm.newUsername.trim().toLowerCase() !== (currentUser?.username || '').toLowerCase()
+              ? accountForm.newUsername
+              : '',
+          newPassword: accountForm.newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setCurrentUser(data.user);
+        setAccountForm((p) => ({ ...p, currentPassword: '', newPassword: '', confirmPassword: '' }));
+        setAccountFeedback({
+          type: 'success',
+          text: 'Your username and/or password have been updated.',
+        });
+      } else {
+        setAccountFeedback({ type: 'error', text: data.message || 'Failed to update credentials.' });
+      }
+    } catch {
+      setAccountFeedback({ type: 'error', text: 'Network error while updating account.' });
+    } finally {
+      setAccountSubmitting(false);
+    }
+  };
+
+  const openEditEmployeeModal = (emp: EmployeeAccount) => {
+    setEditingEmp(emp);
+    setEditEmpForm({
+      fullName: emp.fullName,
+      username: emp.username,
+      password: '',
+      roleTitle: emp.roleTitle,
+      department: emp.department,
+      email: emp.email || '',
+    });
+    setEditEmpFeedback(null);
+  };
+
+  const handleUpdateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEmp) return;
+    setEditEmpFeedback(null);
+    setEditEmpSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/users/${editingEmp._id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editEmpForm),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setEmployees((prev) => prev.map((item) => (item._id === editingEmp._id ? data.user : item)));
+        setEditingEmp(null);
+      } else {
+        setEditEmpFeedback({ type: 'error', text: data.message || 'Failed to update employee.' });
+      }
+    } catch {
+      setEditEmpFeedback({ type: 'error', text: 'Network error while updating employee.' });
+    } finally {
+      setEditEmpSubmitting(false);
     }
   };
 
@@ -331,6 +444,15 @@ export default function AdminNewsDashboard() {
             <Plus size={16} />
             <span>Create Article</span>
           </Link>
+
+          <button
+            onClick={openAccountModal}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-gray-200 text-gray-700 hover:text-[#007580] hover:bg-[#EBF7F7] hover:border-[#BBE3E4] text-sm font-medium transition-colors cursor-pointer"
+            title="Change username or password"
+          >
+            <KeyRound size={15} />
+            <span className="hidden md:inline">Account</span>
+          </button>
 
           <button
             onClick={handleLogout}
@@ -562,13 +684,22 @@ export default function AdminNewsDashboard() {
                             </button>
                           </td>
                           <td className="px-6 py-4 text-right">
-                            <button
-                              onClick={() => deleteEmployee(emp)}
-                              className="p-2 rounded-xl bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 border border-gray-200 transition-colors cursor-pointer"
-                              title="Remove employee"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                onClick={() => openEditEmployeeModal(emp)}
+                                className="p-2 rounded-xl bg-gray-50 hover:bg-[#F0FDF4] text-gray-500 hover:text-[#70B83A] border border-gray-200 transition-colors cursor-pointer"
+                                title="Edit employee username, password & details"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                onClick={() => deleteEmployee(emp)}
+                                className="p-2 rounded-xl bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 border border-gray-200 transition-colors cursor-pointer"
+                                title="Remove employee"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -933,6 +1064,229 @@ export default function AdminNewsDashboard() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Account Settings Modal (Self-Service Username & Password Change for Admin & Employees) */}
+      {accountModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="bg-[#F8FAF8] border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <KeyRound size={16} className="text-[#70B83A]" />
+                <span className="text-sm font-bold text-[#141C16]">Account Settings</span>
+              </div>
+              <button
+                onClick={() => setAccountModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateMyAccount} className="p-6 space-y-4">
+              <p className="text-xs text-gray-500">
+                Update your login username or password. Enter your current password to confirm.
+              </p>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Current Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={accountForm.currentPassword}
+                  onChange={(e) => setAccountForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                  placeholder="Enter current password"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  value={accountForm.newUsername}
+                  onChange={(e) => setAccountForm((p) => ({ ...p, newUsername: e.target.value }))}
+                  placeholder="Enter new username"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  New Password (Optional)
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={accountForm.newPassword}
+                  onChange={(e) => setAccountForm((p) => ({ ...p, newPassword: e.target.value }))}
+                  placeholder="Leave blank to keep current password"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              {accountForm.newPassword && (
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={accountForm.confirmPassword}
+                    onChange={(e) => setAccountForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+                    placeholder="Re-enter new password"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  />
+                </div>
+              )}
+
+              {accountFeedback && (
+                <div
+                  className={`p-3 rounded-xl text-xs border ${
+                    accountFeedback.type === 'success'
+                      ? 'bg-[#F0FDF4] border-[#DCFCE7] text-[#2E7D32]'
+                      : 'bg-red-50 border-red-200 text-red-700'
+                  }`}
+                >
+                  {accountFeedback.text}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={accountSubmitting}
+                  className="px-5 py-2 rounded-xl bg-[#70B83A] hover:bg-[#5E942D] text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {accountSubmitting ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Employee Modal (Master Admin Only) */}
+      {editingEmp && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div className="bg-[#F8FAF8] border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Pencil size={15} className="text-[#70B83A]" />
+                <span className="text-sm font-bold text-[#141C16]">
+                  Edit Employee: {editingEmp.fullName}
+                </span>
+              </div>
+              <button
+                onClick={() => setEditingEmp(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateEmployee} className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.fullName}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, fullName: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Username *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.username}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, username: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Reset Password (Optional)
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={editEmpForm.password}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, password: e.target.value }))}
+                  placeholder="Leave blank to keep existing password"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Role / Title
+                </label>
+                <input
+                  type="text"
+                  value={editEmpForm.roleTitle}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, roleTitle: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                  Department
+                </label>
+                <input
+                  type="text"
+                  value={editEmpForm.department}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, department: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                />
+              </div>
+
+              {editEmpFeedback && (
+                <div className="sm:col-span-2 p-3 rounded-xl text-xs bg-red-50 border border-red-200 text-red-700">
+                  {editEmpFeedback.text}
+                </div>
+              )}
+
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingEmp(null)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editEmpSubmitting}
+                  className="px-5 py-2 rounded-xl bg-[#70B83A] hover:bg-[#5E942D] text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {editEmpSubmitting ? 'Updating…' : 'Update Employee'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
