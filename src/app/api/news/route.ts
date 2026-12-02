@@ -24,7 +24,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const newsList = await News.find({}).sort({ order: 1, createdAt: -1 }).lean();
+    const newsList = await News.find({})
+      .select('_id slug title date year category summary featured order')
+      .sort({ order: 1, createdAt: -1 })
+      .lean();
 
     let results = newsList || [];
     if (category && category !== 'All') {
