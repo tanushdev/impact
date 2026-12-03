@@ -2,7 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Tag, Clock, User, Share2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Tag, Clock, User, Share2, FileText, Download } from 'lucide-react';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
 import { renderRichContent } from '@/lib/contentRenderer';
@@ -149,6 +149,35 @@ export default async function NewsDetailPage({ params }: { params: { id: string 
               {paragraphs.map((p, idx) => (
                 <p key={idx}>{p}</p>
               ))}
+            </div>
+          )}
+
+          {/* PDF Document Download Card */}
+          {article.pdfAttachment?.url && (
+            <div className="p-6 rounded-2xl border border-gray-200 bg-[#FAFBF9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#007580] flex-shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-[#141C16] text-[16px]">
+                    {article.pdfAttachment.title || article.pdfAttachment.name || 'Attached Document (PDF)'}
+                  </h3>
+                  <p className="text-[14px] text-gray-500">
+                    {article.pdfAttachment.name || 'Official document (PDF)'}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={article.pdfAttachment.url}
+                download={article.pdfAttachment.name || 'document.pdf'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[15px] font-semibold text-white bg-[#007580] hover:bg-[#005B64] transition-colors self-start sm:self-center shadow-xs cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download (PDF)</span>
+              </a>
             </div>
           )}
 

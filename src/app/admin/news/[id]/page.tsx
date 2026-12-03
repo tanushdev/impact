@@ -30,6 +30,8 @@ import {
   ExternalLink,
   Columns,
   Maximize2,
+  FileText,
+  Download,
 } from 'lucide-react';
 import { renderRichContent } from '@/lib/contentRenderer';
 
@@ -55,6 +57,12 @@ interface GalleryImage {
   caption: string;
 }
 
+interface PdfAttachment {
+  url: string;
+  name: string;
+  title: string;
+}
+
 interface FormData {
   title: string;
   slug: string;
@@ -66,6 +74,7 @@ interface FormData {
   contentHtml: string;
   images: GalleryImage[];
   bulletPoints: string[];
+  pdfAttachment: PdfAttachment;
   author: string;
   readTime: string;
   featured: boolean;
@@ -83,6 +92,7 @@ const defaultForm: FormData = {
   contentHtml: '',
   images: [],
   bulletPoints: [],
+  pdfAttachment: { url: '', name: '', title: '' },
   author: 'Impact Energies Corporate',
   readTime: '3 min read',
   featured: false,
@@ -114,6 +124,7 @@ export default function ArticleFormPage() {
   const [contentViewMode, setContentViewMode] = useState<'split' | 'write' | 'preview'>('split');
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
 
   const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -151,6 +162,11 @@ export default function ArticleFormPage() {
             contentHtml: initialHtml,
             images: a.images || [],
             bulletPoints: a.bulletPoints || [],
+            pdfAttachment: {
+              url: a.pdfAttachment?.url || '',
+              name: a.pdfAttachment?.name || '',
+              title: a.pdfAttachment?.title || '',
+            },
             author: a.author || 'Impact Energies Corporate',
             readTime: a.readTime || '3 min read',
             featured: a.featured || false,
@@ -317,6 +333,51 @@ export default function ArticleFormPage() {
   };
   const removeBullet = (idx: number) => {
     set('bulletPoints', form.bulletPoints.filter((_, i) => i !== idx));
+  };
+
+  // PDF Upload Handler
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      alert('PDF file is too large (max 3MB). For larger PDFs, please paste a direct URL.');
+      return;
+    }
+
+    setUploadingPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      if (res.status === 413) {
+        alert('PDF is too large for upload (max 3MB). Please choose a smaller PDF or paste a URL.');
+        return;
+      }
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        alert(`PDF upload failed (HTTP ${res.status}).`);
+        return;
+      }
+      if (data.success && data.url) {
+        set('pdfAttachment', {
+          url: data.url,
+          name: data.filename || file.name,
+          title: form.pdfAttachment.title || file.name.replace(/\.pdf$/i, ''),
+        });
+      } else {
+        alert(data.message || 'PDF upload failed.');
+      }
+    } catch {
+      alert('PDF upload failed due to network error.');
+    } finally {
+      setUploadingPdf(false);
+    }
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -606,6 +667,35 @@ export default function ArticleFormPage() {
                       </figure>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* PDF Attachment Download Card Preview */}
+              {form.pdfAttachment?.url && (
+                <div className="p-6 rounded-2xl border border-gray-200 bg-[#FAFBF9] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#007580] shrink-0">
+                      <FileText className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-[#141C16] text-[16px]">
+                        {form.pdfAttachment.title || form.pdfAttachment.name || 'Attached Document (PDF)'}
+                      </h4>
+                      <p className="text-[13px] text-gray-500">
+                        {form.pdfAttachment.name || 'Official PDF Document'}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={form.pdfAttachment.url}
+                    download={form.pdfAttachment.name || 'document.pdf'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-[15px] font-semibold text-white bg-[#007580] hover:bg-[#005B64] transition-colors self-start sm:self-center shadow-xs"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download (PDF)</span>
+                  </a>
                 </div>
               )}
 
@@ -1330,52 +1420,103 @@ export default function ArticleFormPage() {
               )}
             </div>
 
-            {/* 6. Key Bullet Points / Takeaways */}
+            {/* 6. Attach PDF Document (Optional) */}
             <div className="bg-white border border-gray-200/90 rounded-2xl p-6 md:p-8 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
                 <div>
                   <h2 className="text-sm font-bold text-[#141C16] uppercase tracking-wider">
-                    6. Executive Bullet Points &amp; Milestones (Optional)
+                    6. Attach PDF Document (Optional)
                   </h2>
                   <p className="text-xs text-gray-400 font-light mt-0.5">
-                    Highlighted key points rendered with brand bullet marks
+                    Upload a PDF (max 3MB) or paste a PDF link — displayed below the article text with a Download button
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={addBullet}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#2E7D32] text-xs font-bold transition cursor-pointer"
-                >
-                  <Plus size={13} /> Add Point
-                </button>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#2E7D32] text-xs font-bold transition cursor-pointer">
+                  <Upload size={14} />
+                  <span>{uploadingPdf ? 'Uploading PDF…' : 'Upload PDF'}</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={handlePdfUpload}
+                    disabled={uploadingPdf}
+                  />
+                </label>
               </div>
 
-              {form.bulletPoints.length === 0 ? (
-                <p className="text-gray-400 text-sm font-light italic py-2">
-                  No bullet highlights added yet.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {form.bulletPoints.map((bullet, idx) => (
-                    <div key={idx} className="flex gap-3 items-center">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#10CFC9] shrink-0" />
-                      <input
-                        type="text"
-                        value={bullet}
-                        onChange={(e) => updateBullet(idx, e.target.value)}
-                        placeholder={`Key highlight ${idx + 1}`}
-                        className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-[#141C16] placeholder-gray-400 text-[15px] focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
-                      />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    Document Title / Label
+                  </label>
+                  <input
+                    type="text"
+                    value={form.pdfAttachment.title}
+                    onChange={(e) =>
+                      set('pdfAttachment', { ...form.pdfAttachment, title: e.target.value })
+                    }
+                    placeholder="e.g. Official Press Release Statement (PDF)"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-[#141C16] placeholder-gray-400 text-sm focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                    PDF File / URL
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={
+                        form.pdfAttachment.url.startsWith('data:application/pdf')
+                          ? `Uploaded: ${form.pdfAttachment.name || 'document.pdf'}`
+                          : form.pdfAttachment.url
+                      }
+                      onChange={(e) => {
+                        if (!form.pdfAttachment.url.startsWith('data:application/pdf')) {
+                          set('pdfAttachment', {
+                            ...form.pdfAttachment,
+                            url: e.target.value,
+                            name: e.target.value.split('/').pop() || 'document.pdf',
+                          });
+                        }
+                      }}
+                      readOnly={form.pdfAttachment.url.startsWith('data:application/pdf')}
+                      placeholder="Upload a PDF above or paste https://...pdf"
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-[#141C16] placeholder-gray-400 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
+                    />
+                    {form.pdfAttachment.url && (
                       <button
                         type="button"
-                        onClick={() => removeBullet(idx)}
-                        className="p-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-red-50 text-gray-400 hover:text-red-600 transition cursor-pointer"
-                        title="Remove highlight"
+                        onClick={() => set('pdfAttachment', { url: '', name: '', title: '' })}
+                        className="p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-red-50 text-gray-500 hover:text-red-600 transition cursor-pointer"
+                        title="Remove PDF"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={15} />
                       </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {form.pdfAttachment.url && (
+                <div className="p-4 rounded-xl bg-[#FAFBF9] border border-gray-200 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-[#007580] shrink-0">
+                      <FileText size={18} />
                     </div>
-                  ))}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#141C16] truncate">
+                        {form.pdfAttachment.title || form.pdfAttachment.name || 'Attached PDF'}
+                      </p>
+                      <p className="text-xs text-gray-500 truncate">
+                        {form.pdfAttachment.name || 'PDF Document Ready'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#2E7D32] bg-[#F0FDF4] border border-[#DCFCE7] px-3 py-1 rounded-full shrink-0">
+                    Attached
+                  </span>
                 </div>
               )}
             </div>

@@ -6,6 +6,12 @@ export interface INewsImage {
   alt?: string;
 }
 
+export interface INewsPdfAttachment {
+  url: string;
+  name?: string;
+  title?: string;
+}
+
 export interface INews extends Document {
   slug: string;
   title: string;
@@ -18,6 +24,7 @@ export interface INews extends Document {
   bodyParagraphs: string[];
   images?: INewsImage[];
   bulletPoints?: string[];
+  pdfAttachment?: INewsPdfAttachment;
   author?: string;
   readTime?: string;
   featured?: boolean;
@@ -53,6 +60,11 @@ const NewsSchema: Schema = new Schema(
       },
     ],
     bulletPoints: [{ type: String }],
+    pdfAttachment: {
+      url: { type: String, default: '' },
+      name: { type: String, default: '' },
+      title: { type: String, default: '' },
+    },
     author: { type: String, default: 'Impact Energies Corporate' },
     readTime: { type: String, default: '3 min read' },
     featured: { type: Boolean, default: false },

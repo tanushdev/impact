@@ -3,10 +3,24 @@ import { isAdminAuthenticatedAsync } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB for images
+const MAX_PDF_SIZE = 3 * 1024 * 1024; // 3MB for PDFs (keeps base64 under Vercel 4.5MB limit)
 
 function validateMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 5) return false;
+
+  // PDF: %PDF-
+  if (mimeType === 'application/pdf') {
+    return (
+      buffer[0] === 0x25 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x44 &&
+      buffer[3] === 0x46 &&
+      buffer[4] === 0x2d
+    );
+  }
+
   if (buffer.length < 12) return false;
 
   // JPEG: FF D8 FF
@@ -54,20 +68,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'No file uploaded' }, { status: 400 });
     }
 
-    if (file.size > MAX_FILE_SIZE) {
+    const mimeType = (file.type || '').toLowerCase();
+    const isPdf = mimeType === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const normalizedMime = isPdf ? 'application/pdf' : mimeType;
+
+    if (!ALLOWED_MIME_TYPES.has(normalizedMime)) {
       return NextResponse.json(
-        { success: false, message: 'File is too large. Maximum allowed size is 5MB.' },
+        {
+          success: false,
+          message: 'Unsupported file type. Only JPEG, PNG, WebP images and PDF documents are permitted.',
+        },
         { status: 400 }
       );
     }
 
-    const mimeType = (file.type || '').toLowerCase();
-    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    if (isPdf && file.size > MAX_PDF_SIZE) {
       return NextResponse.json(
-        {
-          success: false,
-          message: 'Unsupported file type. Only JPEG, PNG, and WebP images are permitted.',
-        },
+        { success: false, message: 'PDF is too large. Maximum allowed PDF upload size is 3MB.' },
+        { status: 400 }
+      );
+    }
+
+    if (!isPdf && file.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { success: false, message: 'File is too large. Maximum allowed size is 5MB.' },
         { status: 400 }
       );
     }
@@ -76,18 +100,18 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(bytes);
 
     // Validate actual file signature (magic bytes) to prevent disguised files
-    const isValidSignature = validateMagicBytes(buffer, mimeType);
+    const isValidSignature = validateMagicBytes(buffer, normalizedMime);
     if (!isValidSignature) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Invalid image signature. The file content does not match the image format.',
+          message: 'Invalid file signature. The file content does not match the declared format.',
         },
         { status: 400 }
       );
     }
 
-    const base64Data = `data:${mimeType};base64,${buffer.toString('base64')}`;
+    const base64Data = `data:${normalizedMime};base64,${buffer.toString('base64')}`;
 
     return NextResponse.json({
       success: true,
