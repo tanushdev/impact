@@ -561,32 +561,6 @@ export default function AdminNewsDashboard() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                    Role / Job Title
-                  </label>
-                  <input
-                    type="text"
-                    value={empForm.roleTitle}
-                    onChange={(e) => setEmpForm((p) => ({ ...p, roleTitle: e.target.value }))}
-                    placeholder="e.g. Communications Officer"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                    Department
-                  </label>
-                  <input
-                    type="text"
-                    value={empForm.department}
-                    onChange={(e) => setEmpForm((p) => ({ ...p, department: e.target.value }))}
-                    placeholder="e.g. Corporate Communications"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
-                  />
-                </div>
-
                 {empFeedback && (
                   <div
                     className={`md:col-span-3 p-3.5 rounded-xl text-sm border ${
@@ -636,7 +610,6 @@ export default function AdminNewsDashboard() {
                       <tr className="bg-gray-50/80 border-b border-gray-200/90 text-xs text-gray-500 uppercase tracking-wider">
                         <th className="px-6 py-3.5 font-bold">Employee</th>
                         <th className="px-6 py-3.5 font-bold">Email</th>
-                        <th className="px-6 py-3.5 font-bold">Role &amp; Department</th>
                         <th className="px-6 py-3.5 font-bold">Status</th>
                         <th className="px-6 py-3.5 font-bold text-right">Actions</th>
                       </tr>
@@ -649,10 +622,6 @@ export default function AdminNewsDashboard() {
                           </td>
                           <td className="px-6 py-4 text-xs text-[#007580] font-semibold">
                             {emp.email || emp.username}
-                          </td>
-                          <td className="px-6 py-4">
-                            <p className="text-xs font-semibold text-gray-800">{emp.roleTitle}</p>
-                            <p className="text-xs text-gray-500">{emp.department}</p>
                           </td>
                           <td className="px-6 py-4">
                             <button
@@ -1220,30 +1189,6 @@ export default function AdminNewsDashboard() {
                   value={editEmpForm.password}
                   onChange={(e) => setEditEmpForm((p) => ({ ...p, password: e.target.value }))}
                   placeholder="Leave blank to keep existing password"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                  Role / Title
-                </label>
-                <input
-                  type="text"
-                  value={editEmpForm.roleTitle}
-                  onChange={(e) => setEditEmpForm((p) => ({ ...p, roleTitle: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                  Department
-                </label>
-                <input
-                  type="text"
-                  value={editEmpForm.department}
-                  onChange={(e) => setEditEmpForm((p) => ({ ...p, department: e.target.value }))}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
                 />
               </div>
