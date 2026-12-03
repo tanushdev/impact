@@ -858,50 +858,18 @@ export default function ArticleFormPage() {
                   />
                 </div>
 
-                {/* Read Time & Display Order */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
-                      Read Time
-                    </label>
-                    <input
-                      type="text"
-                      value={form.readTime}
-                      onChange={(e) => set('readTime', e.target.value)}
-                      placeholder="3 min read"
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-gray-300 text-[#141C16] text-[15px] focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
-                      Display Order
-                    </label>
-                    <input
-                      type="number"
-                      value={form.order}
-                      onChange={(e) => set('order', e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-gray-300 text-[#141C16] text-[15px] focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
-                    />
-                  </div>
-                </div>
-
-                {/* Featured toggle */}
-                <div className="md:col-span-2 flex items-center gap-3 p-4 bg-[#F8FAF8] rounded-xl border border-gray-200">
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.featured}
-                      onChange={(e) => set('featured', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#70B83A]" />
+                {/* Read Time */}
+                <div>
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
+                    Read Time
                   </label>
-                  <div>
-                    <p className="text-sm text-[#141C16] font-bold">Featured Main Announcement</p>
-                    <p className="text-xs text-gray-500 font-light">
-                      Pinned to the top of news feed and given a prominent featured card styling
-                    </p>
-                  </div>
+                  <input
+                    type="text"
+                    value={form.readTime}
+                    onChange={(e) => set('readTime', e.target.value)}
+                    placeholder="3 min read"
+                    className="w-full px-4 py-3 rounded-xl bg-white border border-gray-300 text-[#141C16] text-[15px] focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
+                  />
                 </div>
               </div>
             </div>
