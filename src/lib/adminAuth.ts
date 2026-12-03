@@ -5,6 +5,7 @@ export const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8 hours
 
 export interface SessionUser {
   userId: string;
+  email: string;
   username: string;
   fullName: string;
   role: 'admin' | 'employee';
@@ -102,7 +103,9 @@ export async function verifySessionUser(token?: string | null): Promise<SessionU
 
   try {
     const parsed = JSON.parse(decodeBase64Url(userB64));
-    if (!parsed?.username || !parsed?.role) return null;
+    if ((!parsed?.email && !parsed?.username) || !parsed?.role) return null;
+    if (!parsed.email) parsed.email = parsed.username;
+    if (!parsed.username) parsed.username = parsed.email;
     return parsed as SessionUser;
   } catch {
     return null;

@@ -73,39 +73,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: 'Invalid request body' }, { status: 400 });
   }
 
-  const { username, password } = body;
-  const adminUsername = process.env.CMS_ADMIN_USERNAME?.trim();
+  const { email, username, password } = body;
+  const adminEmail = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
   const adminPassword = process.env.CMS_ADMIN_PASSWORD?.trim();
 
-  if (!adminUsername || !adminPassword) {
-    console.error('CMS_ADMIN_USERNAME or CMS_ADMIN_PASSWORD is not configured.');
+  if (!adminEmail || !adminPassword) {
+    console.error('CMS_ADMIN_EMAIL or CMS_ADMIN_PASSWORD is not configured.');
     return NextResponse.json(
       { success: false, message: 'Server authentication is not configured.' },
       { status: 500 }
     );
   }
 
-  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  const cleanEmail = typeof email === 'string'
+    ? email.trim().toLowerCase()
+    : typeof username === 'string'
+      ? username.trim().toLowerCase()
+      : '';
   const cleanPassword = typeof password === 'string' ? password : '';
 
   let sessionUser: SessionUser | null = null;
 
   // 1. Check MongoDB first (supports Master Admin DB credential override & Employee accounts)
   let hasDbMasterOverride = false;
-  if (cleanUsername && cleanPassword) {
+  if (cleanEmail && cleanPassword) {
     try {
       const conn = await connectToDatabase();
       if (conn) {
         const masterOverride = await AdminUser.findOne({ role: 'admin' }).lean();
         if (masterOverride) {
           hasDbMasterOverride = true;
+          const masterLoginId = (masterOverride.email || masterOverride.username || '').toLowerCase();
           if (
-            safeCompare(cleanUsername.toLowerCase(), masterOverride.username) &&
+            safeCompare(cleanEmail, masterLoginId) &&
             verifyPassword(cleanPassword, masterOverride.passwordHash)
           ) {
             sessionUser = {
               userId: 'master-admin',
-              username: masterOverride.username,
+              email: masterLoginId,
+              username: masterLoginId,
               fullName: masterOverride.fullName || 'Master Administrator',
               role: 'admin',
               roleTitle: 'Super Admin',
@@ -115,7 +121,7 @@ export async function POST(req: NextRequest) {
 
         if (!sessionUser) {
           const employee = await AdminUser.findOne({
-            username: cleanUsername.toLowerCase(),
+            $or: [{ email: cleanEmail }, { username: cleanEmail }],
             role: { $ne: 'admin' },
           }).lean();
 
@@ -124,9 +130,11 @@ export async function POST(req: NextRequest) {
             employee.isActive !== false &&
             verifyPassword(cleanPassword, employee.passwordHash)
           ) {
+            const empEmail = (employee.email || employee.username || '').toLowerCase();
             sessionUser = {
               userId: String(employee._id),
-              username: employee.username,
+              email: empEmail,
+              username: empEmail,
               fullName: employee.fullName,
               role: 'employee',
               roleTitle: employee.roleTitle || 'Employee',
@@ -142,13 +150,14 @@ export async function POST(req: NextRequest) {
   // 2. Fallback to env Master Admin if no DB override exists
   if (!sessionUser && !hasDbMasterOverride) {
     const isMasterMatch =
-      safeCompare(cleanUsername, adminUsername) &&
+      safeCompare(cleanEmail, adminEmail) &&
       safeCompare(cleanPassword, adminPassword);
 
     if (isMasterMatch) {
       sessionUser = {
         userId: 'master-admin',
-        username: adminUsername,
+        email: adminEmail,
+        username: adminEmail,
         fullName: 'Master Administrator',
         role: 'admin',
         roleTitle: 'Super Admin',
@@ -170,7 +179,7 @@ export async function POST(req: NextRequest) {
         success: false,
         message:
           attemptsLeft > 0
-            ? `Invalid username or password. ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} remaining before temporary security lockout.`
+            ? `Invalid email or password. ${attemptsLeft} attempt${attemptsLeft > 1 ? 's' : ''} remaining before temporary security lockout.`
             : 'Account locked due to multiple failed attempts. Please wait 15 minutes before trying again.',
       },
       { status: 401 }

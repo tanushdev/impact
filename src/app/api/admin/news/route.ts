@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
       updatedByName: sessionUser.fullName,
     });
 
+    revalidatePath('/');
     revalidatePath('/news');
     revalidatePath(`/news/${article.slug}`);
 

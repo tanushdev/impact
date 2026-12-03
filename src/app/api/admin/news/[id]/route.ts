@@ -68,6 +68,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
 
     if (!article) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
 
+    revalidatePath('/');
     revalidatePath('/news');
     revalidatePath(`/news/${article.slug}`);
 
@@ -96,6 +97,7 @@ export async function DELETE(req: NextRequest, { params }: Context) {
 
   if (!result) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
 
+  revalidatePath('/');
   revalidatePath('/news');
   if (result.slug) revalidatePath(`/news/${result.slug}`);
 

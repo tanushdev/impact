@@ -53,6 +53,7 @@ interface NewsItem {
 
 interface CurrentUser {
   userId: string;
+  email: string;
   username: string;
   fullName: string;
   role: 'admin' | 'employee';
@@ -92,11 +93,10 @@ export default function AdminNewsDashboard() {
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [empForm, setEmpForm] = useState({
     fullName: '',
-    username: '',
+    email: '',
     password: '',
     roleTitle: 'Media & Communications',
     department: 'Corporate Communications',
-    email: '',
   });
   const [showEmpPw, setShowEmpPw] = useState(false);
   const [empSubmitting, setEmpSubmitting] = useState(false);
@@ -106,7 +106,7 @@ export default function AdminNewsDashboard() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountForm, setAccountForm] = useState({
     currentPassword: '',
-    newUsername: '',
+    newEmail: '',
     newPassword: '',
     confirmPassword: '',
   });
@@ -117,11 +117,10 @@ export default function AdminNewsDashboard() {
   const [editingEmp, setEditingEmp] = useState<EmployeeAccount | null>(null);
   const [editEmpForm, setEditEmpForm] = useState({
     fullName: '',
-    username: '',
+    email: '',
     password: '',
     roleTitle: '',
     department: '',
-    email: '',
   });
   const [editEmpSubmitting, setEditEmpSubmitting] = useState(false);
   const [editEmpFeedback, setEditEmpFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
@@ -190,15 +189,14 @@ export default function AdminNewsDashboard() {
         setEmployees((prev) => [data.user, ...prev]);
         setEmpForm({
           fullName: '',
-          username: '',
+          email: '',
           password: '',
           roleTitle: 'Media & Communications',
           department: 'Corporate Communications',
-          email: '',
         });
         setEmpFeedback({
           type: 'success',
-          text: `Employee account "@${data.user.username}" created for ${data.user.fullName}.`,
+          text: `Employee account "${data.user.email}" created for ${data.user.fullName}.`,
         });
       } else {
         setEmpFeedback({ type: 'error', text: data.message || 'Failed to create employee.' });
@@ -242,7 +240,7 @@ export default function AdminNewsDashboard() {
   const openAccountModal = () => {
     setAccountForm({
       currentPassword: '',
-      newUsername: currentUser?.username || '',
+      newEmail: currentUser?.email || currentUser?.username || '',
       newPassword: '',
       confirmPassword: '',
     });
@@ -259,14 +257,15 @@ export default function AdminNewsDashboard() {
     }
     setAccountSubmitting(true);
     try {
+      const currentEmail = (currentUser?.email || currentUser?.username || '').toLowerCase();
       const res = await fetch('/api/admin/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           currentPassword: accountForm.currentPassword,
-          newUsername:
-            accountForm.newUsername.trim().toLowerCase() !== (currentUser?.username || '').toLowerCase()
-              ? accountForm.newUsername
+          newEmail:
+            accountForm.newEmail.trim().toLowerCase() !== currentEmail
+              ? accountForm.newEmail
               : '',
           newPassword: accountForm.newPassword,
         }),
@@ -277,7 +276,7 @@ export default function AdminNewsDashboard() {
         setAccountForm((p) => ({ ...p, currentPassword: '', newPassword: '', confirmPassword: '' }));
         setAccountFeedback({
           type: 'success',
-          text: 'Your username and/or password have been updated.',
+          text: 'Your email and/or password have been updated.',
         });
       } else {
         setAccountFeedback({ type: 'error', text: data.message || 'Failed to update credentials.' });
@@ -293,11 +292,10 @@ export default function AdminNewsDashboard() {
     setEditingEmp(emp);
     setEditEmpForm({
       fullName: emp.fullName,
-      username: emp.username,
+      email: emp.email || emp.username,
       password: '',
       roleTitle: emp.roleTitle,
       department: emp.department,
-      email: emp.email || '',
     });
     setEditEmpFeedback(null);
   };
@@ -423,7 +421,7 @@ export default function AdminNewsDashboard() {
               <div className="leading-tight">
                 <span className="font-bold text-[#141C16] block">{currentUser.fullName}</span>
                 <span className="text-[11px] text-gray-500">
-                  @{currentUser.username} &bull; {currentUser.role === 'admin' ? 'Master Admin' : currentUser.roleTitle}
+                  {currentUser.email || currentUser.username} &bull; {currentUser.role === 'admin' ? 'Master Admin' : currentUser.roleTitle}
                 </span>
               </div>
             </div>
@@ -527,15 +525,15 @@ export default function AdminNewsDashboard() {
 
                 <div>
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                    Username *
+                    Email Address *
                   </label>
                   <input
-                    type="text"
+                    type="email"
                     required
-                    value={empForm.username}
-                    onChange={(e) => setEmpForm((p) => ({ ...p, username: e.target.value }))}
-                    placeholder="e.g. sarah.jenkins"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                    value={empForm.email}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="e.g. sarah@impactenergies.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
                   />
                 </div>
 
@@ -576,7 +574,7 @@ export default function AdminNewsDashboard() {
                   />
                 </div>
 
-                <div>
+                <div className="md:col-span-2">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
                     Department
                   </label>
@@ -585,19 +583,6 @@ export default function AdminNewsDashboard() {
                     value={empForm.department}
                     onChange={(e) => setEmpForm((p) => ({ ...p, department: e.target.value }))}
                     placeholder="e.g. Corporate Communications"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                    Work Email (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    value={empForm.email}
-                    onChange={(e) => setEmpForm((p) => ({ ...p, email: e.target.value }))}
-                    placeholder="e.g. sarah@impactenergies.com"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
                   />
                 </div>
@@ -650,7 +635,7 @@ export default function AdminNewsDashboard() {
                     <thead>
                       <tr className="bg-gray-50/80 border-b border-gray-200/90 text-xs text-gray-500 uppercase tracking-wider">
                         <th className="px-6 py-3.5 font-bold">Employee</th>
-                        <th className="px-6 py-3.5 font-bold">Username</th>
+                        <th className="px-6 py-3.5 font-bold">Email</th>
                         <th className="px-6 py-3.5 font-bold">Role &amp; Department</th>
                         <th className="px-6 py-3.5 font-bold">Status</th>
                         <th className="px-6 py-3.5 font-bold text-right">Actions</th>
@@ -661,10 +646,9 @@ export default function AdminNewsDashboard() {
                         <tr key={emp._id} className="hover:bg-[#F9FBFA] transition-colors">
                           <td className="px-6 py-4">
                             <p className="font-bold text-[#141C16]">{emp.fullName}</p>
-                            {emp.email && <p className="text-xs text-gray-500">{emp.email}</p>}
                           </td>
-                          <td className="px-6 py-4 font-mono text-xs text-[#007580] font-semibold">
-                            @{emp.username}
+                          <td className="px-6 py-4 text-xs text-[#007580] font-semibold">
+                            {emp.email || emp.username}
                           </td>
                           <td className="px-6 py-4">
                             <p className="text-xs font-semibold text-gray-800">{emp.roleTitle}</p>
@@ -858,8 +842,8 @@ export default function AdminNewsDashboard() {
                                 <span className="font-semibold text-[#141C16]">
                                   {item.createdByName || item.createdByUsername}
                                 </span>
-                                <span className="text-gray-400 font-mono">
-                                  @{item.createdByUsername}
+                                <span className="text-gray-400">
+                                  ({item.createdByUsername})
                                 </span>
                               </div>
                               {item.createdByRole && (
@@ -1087,7 +1071,7 @@ export default function AdminNewsDashboard() {
 
             <form onSubmit={handleUpdateMyAccount} className="p-6 space-y-4">
               <p className="text-xs text-gray-500">
-                Update your login username or password. Enter your current password to confirm.
+                Update your login email or password. Enter your current password to confirm.
               </p>
 
               <div>
@@ -1106,14 +1090,14 @@ export default function AdminNewsDashboard() {
 
               <div>
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                  Username
+                  Email Address
                 </label>
                 <input
-                  type="text"
-                  value={accountForm.newUsername}
-                  onChange={(e) => setAccountForm((p) => ({ ...p, newUsername: e.target.value }))}
-                  placeholder="Enter new username"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  type="email"
+                  value={accountForm.newEmail}
+                  onChange={(e) => setAccountForm((p) => ({ ...p, newEmail: e.target.value }))}
+                  placeholder="Enter new email address"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
                 />
               </div>
 
@@ -1215,14 +1199,14 @@ export default function AdminNewsDashboard() {
 
               <div>
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
-                  Username *
+                  Email Address *
                 </label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={editEmpForm.username}
-                  onChange={(e) => setEditEmpForm((p) => ({ ...p, username: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:border-[#70B83A] focus:bg-white"
+                  value={editEmpForm.email}
+                  onChange={(e) => setEditEmpForm((p) => ({ ...p, email: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#70B83A] focus:bg-white"
                 />
               </div>
 

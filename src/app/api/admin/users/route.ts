@@ -46,34 +46,30 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const username = String(body.username || '').trim().toLowerCase();
+    const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const fullName = String(body.fullName || '').trim();
     const roleTitle = String(body.roleTitle || 'Media & Communications').trim();
     const department = String(body.department || 'Corporate Communications').trim();
-    const email = String(body.email || '').trim();
 
-    if (!username || !password || !fullName) {
+    if (!email || !password || !fullName) {
       return NextResponse.json(
-        { success: false, message: 'Full name, username, and password are required.' },
+        { success: false, message: 'Full name, email, and password are required.' },
         { status: 400 }
       );
     }
 
-    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: 'Username must be 3-32 characters (letters, numbers, dot, underscore, or hyphen).',
-        },
+        { success: false, message: 'Please enter a valid email address.' },
         { status: 400 }
       );
     }
 
-    const masterUsername = (process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
-    if (username === masterUsername) {
+    const masterEmail = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
+    if (email === masterEmail) {
       return NextResponse.json(
-        { success: false, message: 'Cannot use the Master Administrator username.' },
+        { success: false, message: 'Cannot use the Master Administrator email.' },
         { status: 400 }
       );
     }
@@ -90,33 +86,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Database unavailable' }, { status: 503 });
     }
 
-    const existing = await AdminUser.findOne({ username });
+    const existing = await AdminUser.findOne({ $or: [{ email }, { username: email }] });
     if (existing) {
       return NextResponse.json(
-        { success: false, message: `Username "@${username}" already exists.` },
+        { success: false, message: `An account with email "${email}" already exists.` },
         { status: 409 }
       );
     }
 
     const passwordHash = hashPassword(password);
     const created = await AdminUser.create({
-      username,
+      email,
+      username: email,
       passwordHash,
       fullName,
+      role: 'employee',
       roleTitle,
       department,
-      email,
       isActive: true,
-      createdBy: sessionUser.username,
+      createdBy: sessionUser.email || sessionUser.username,
     });
 
     const safeUser = {
       _id: created._id,
+      email: created.email,
       username: created.username,
       fullName: created.fullName,
       roleTitle: created.roleTitle,
       department: created.department,
-      email: created.email,
       isActive: created.isActive,
       createdBy: created.createdBy,
       createdAt: created.createdAt,

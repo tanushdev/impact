@@ -35,31 +35,28 @@ export async function PATCH(
     if (typeof body.fullName === 'string' && body.fullName.trim()) update.fullName = body.fullName.trim();
     if (typeof body.roleTitle === 'string') update.roleTitle = body.roleTitle.trim();
     if (typeof body.department === 'string') update.department = body.department.trim();
-    if (typeof body.email === 'string') update.email = body.email.trim();
 
-    if (typeof body.username === 'string' && body.username.trim()) {
-      const nextUsername = body.username.trim().toLowerCase();
-      if (!/^[a-z0-9._-]{3,32}$/.test(nextUsername)) {
+    if (typeof body.email === 'string' && body.email.trim()) {
+      const nextEmail = body.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
         return NextResponse.json(
-          {
-            success: false,
-            message: 'Username must be 3-32 characters (letters, numbers, dot, underscore, or hyphen).',
-          },
+          { success: false, message: 'Please enter a valid email address.' },
           { status: 400 }
         );
       }
-      const envMaster = (process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
+      const envMaster = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
       const collision = await AdminUser.findOne({
-        username: nextUsername,
+        $or: [{ email: nextEmail }, { username: nextEmail }],
         _id: { $ne: params.id },
       });
-      if (collision || nextUsername === envMaster) {
+      if (collision || nextEmail === envMaster) {
         return NextResponse.json(
-          { success: false, message: `Username "@${nextUsername}" is already taken.` },
+          { success: false, message: `Email "${nextEmail}" is already taken.` },
           { status: 409 }
         );
       }
-      update.username = nextUsername;
+      update.email = nextEmail;
+      update.username = nextEmail;
     }
 
     if (typeof body.password === 'string' && body.password.length > 0) {

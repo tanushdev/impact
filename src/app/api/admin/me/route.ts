@@ -26,6 +26,10 @@ function safeCompare(a: string, b: string): boolean {
   }
 }
 
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) {
@@ -43,7 +47,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const currentPassword = String(body.currentPassword || '');
-    const newUsernameRaw = typeof body.newUsername === 'string' ? body.newUsername.trim().toLowerCase() : '';
+    const newEmailRaw = String(body.newEmail || body.newUsername || '').trim().toLowerCase();
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
 
     if (!currentPassword) {
@@ -53,19 +57,16 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (!newUsernameRaw && !newPassword) {
+    if (!newEmailRaw && !newPassword) {
       return NextResponse.json(
-        { success: false, message: 'Please enter a new username or a new password.' },
+        { success: false, message: 'Please enter a new email or a new password.' },
         { status: 400 }
       );
     }
 
-    if (newUsernameRaw && !/^[a-z0-9._-]{3,32}$/.test(newUsernameRaw)) {
+    if (newEmailRaw && !isValidEmail(newEmailRaw)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: 'Username must be 3-32 characters (letters, numbers, dot, underscore, or hyphen).',
-        },
+        { success: false, message: 'Please enter a valid email address.' },
         { status: 400 }
       );
     }
@@ -88,9 +89,8 @@ export async function PATCH(req: NextRequest) {
     let updatedUser: SessionUser;
 
     if (sessionUser.role === 'admin') {
-      // Master Admin account update (stored as role: 'admin' override in AdminUser)
       const existingMaster = await AdminUser.findOne({ role: 'admin' });
-      const envUsername = (process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
+      const envEmail = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
       const envPassword = (process.env.CMS_ADMIN_PASSWORD || '').trim();
 
       const isCurrentValid = existingMaster
@@ -104,16 +104,15 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const targetUsername = newUsernameRaw || existingMaster?.username || envUsername || sessionUser.username;
+      const targetEmail = newEmailRaw || existingMaster?.email || envEmail || sessionUser.email;
 
-      // Ensure username doesn't collide with an employee account
       const collision = await AdminUser.findOne({
-        username: targetUsername,
+        $or: [{ email: targetEmail }, { username: targetEmail }],
         role: { $ne: 'admin' },
       });
       if (collision) {
         return NextResponse.json(
-          { success: false, message: `Username "@${targetUsername}" is already used by an employee.` },
+          { success: false, message: `Email "${targetEmail}" is already used by an employee.` },
           { status: 409 }
         );
       }
@@ -123,12 +122,14 @@ export async function PATCH(req: NextRequest) {
         : existingMaster?.passwordHash || hashPassword(currentPassword);
 
       if (existingMaster) {
-        existingMaster.username = targetUsername;
+        existingMaster.email = targetEmail;
+        existingMaster.username = targetEmail;
         existingMaster.passwordHash = nextPasswordHash;
         await existingMaster.save();
       } else {
         await AdminUser.create({
-          username: targetUsername,
+          email: targetEmail,
+          username: targetEmail,
           passwordHash: nextPasswordHash,
           fullName: 'Master Administrator',
           role: 'admin',
@@ -141,10 +142,10 @@ export async function PATCH(req: NextRequest) {
 
       updatedUser = {
         ...sessionUser,
-        username: targetUsername,
+        email: targetEmail,
+        username: targetEmail,
       };
     } else {
-      // Employee self-service update
       const emp = await AdminUser.findById(sessionUser.userId);
       if (!emp || emp.isActive === false) {
         return NextResponse.json(
@@ -160,23 +161,24 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const targetUsername = newUsernameRaw || emp.username;
-      if (targetUsername !== emp.username) {
+      const targetEmail = newEmailRaw || emp.email || emp.username;
+      if (targetEmail !== (emp.email || emp.username)) {
         const collision = await AdminUser.findOne({
-          username: targetUsername,
+          $or: [{ email: targetEmail }, { username: targetEmail }],
           _id: { $ne: emp._id },
         });
-        const envMaster = (process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
+        const envMaster = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
         const masterRecord = await AdminUser.findOne({ role: 'admin' });
-        const activeMasterUsername = masterRecord?.username || envMaster;
+        const activeMasterEmail = (masterRecord?.email || masterRecord?.username || envMaster).toLowerCase();
 
-        if (collision || targetUsername === activeMasterUsername) {
+        if (collision || targetEmail === activeMasterEmail) {
           return NextResponse.json(
-            { success: false, message: `Username "@${targetUsername}" is already taken.` },
+            { success: false, message: `Email "${targetEmail}" is already taken.` },
             { status: 409 }
           );
         }
-        emp.username = targetUsername;
+        emp.email = targetEmail;
+        emp.username = targetEmail;
       }
 
       if (newPassword) {
@@ -187,11 +189,11 @@ export async function PATCH(req: NextRequest) {
 
       updatedUser = {
         ...sessionUser,
-        username: emp.username,
+        email: emp.email || emp.username,
+        username: emp.email || emp.username,
       };
     }
 
-    // Re-issue signed session cookie with updated username
     const token = await createSessionToken(updatedUser);
     const response = NextResponse.json({
       success: true,
