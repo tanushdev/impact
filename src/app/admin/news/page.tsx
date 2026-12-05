@@ -44,6 +44,8 @@ interface NewsItem {
   summary: string;
   featured: boolean;
   order: number;
+  status?: 'published' | 'scheduled' | 'draft';
+  scheduledAt?: string | null;
   createdByUsername?: string;
   createdByName?: string;
   createdByRole?: string;
@@ -382,11 +384,15 @@ export default function AdminNewsDashboard() {
       n.category.toLowerCase().includes(search.toLowerCase())
   );
 
+  const scheduledCount = news.filter(
+    (n) => n.status === 'scheduled' && n.scheduledAt && new Date(n.scheduledAt).getTime() > Date.now()
+  ).length;
+
   const stats = [
     { label: 'Total Articles', value: news.length, color: 'text-[#141C16]' },
-    { label: 'Featured Releases', value: news.filter((n) => n.featured).length, color: 'text-[#70B83A]' },
+    { label: 'Scheduled Posts', value: scheduledCount, color: 'text-amber-600' },
     { label: 'Press Releases', value: news.filter((n) => n.category === 'Press Release').length, color: 'text-[#007580]' },
-    { label: `${new Date().getFullYear()} Published`, value: news.filter((n) => n.year === new Date().getFullYear()).length, color: 'text-[#5E942D]' },
+    { label: `${new Date().getFullYear()} Articles`, value: news.filter((n) => n.year === new Date().getFullYear()).length, color: 'text-[#5E942D]' },
   ];
 
   return (
@@ -732,6 +738,7 @@ export default function AdminNewsDashboard() {
                   <tr className="bg-gray-50/80 border-b border-gray-200/90 text-xs text-gray-500 uppercase tracking-wider">
                     <th className="px-6 py-4 font-bold text-center w-20">Order</th>
                     <th className="px-6 py-4 font-bold">Headline &amp; Slug</th>
+                    <th className="px-6 py-4 font-bold">Status</th>
                     <th className="px-6 py-4 font-bold">Category</th>
                     <th className="px-6 py-4 font-bold">Created By</th>
                     <th className="px-6 py-4 font-bold">Date</th>
@@ -791,6 +798,32 @@ export default function AdminNewsDashboard() {
                               <ExternalLink size={12} />
                             </Link>
                           </div>
+                        </td>
+
+                        {/* Status / Schedule Badge */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {item.status === 'draft' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
+                              Draft
+                            </span>
+                          ) : item.status === 'scheduled' && item.scheduledAt && new Date(item.scheduledAt).getTime() > Date.now() ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <Clock size={11} />
+                                <span>Scheduled</span>
+                              </span>
+                              <p className="text-[11px] text-gray-500 pl-0.5">
+                                {new Date(item.scheduledAt).toLocaleString([], {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                })}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F0FDF4] text-[#2E7D32] border border-[#DCFCE7]">
+                              Published
+                            </span>
+                          )}
                         </td>
 
                         {/* Category */}

@@ -54,6 +54,22 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     if (Array.isArray(body.bodyParagraphs)) {
       body.bodyParagraphs = body.bodyParagraphs.map((p: string) => sanitizeHtml(p));
     }
+    if (body.status !== undefined) {
+      if (!['published', 'scheduled', 'draft'].includes(body.status)) {
+        return NextResponse.json({ success: false, message: 'Invalid status' }, { status: 400 });
+      }
+      if (body.status === 'scheduled') {
+        if (!body.scheduledAt || isNaN(Date.parse(body.scheduledAt))) {
+          return NextResponse.json(
+            { success: false, message: 'Please select a valid scheduled date and time.' },
+            { status: 400 }
+          );
+        }
+        body.scheduledAt = new Date(body.scheduledAt);
+      } else {
+        body.scheduledAt = null;
+      }
+    }
     // Always stamp server-verified updater identity
     body.updatedByUsername = sessionUser.username;
     body.updatedByName = sessionUser.fullName;

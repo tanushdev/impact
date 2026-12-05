@@ -29,6 +29,8 @@ export interface INews extends Document {
   readTime?: string;
   featured?: boolean;
   order: number;
+  status?: 'published' | 'scheduled' | 'draft';
+  scheduledAt?: Date | null;
   createdByUsername?: string;
   createdByName?: string;
   createdByRole?: string;
@@ -69,6 +71,12 @@ const NewsSchema: Schema = new Schema(
     readTime: { type: String, default: '3 min read' },
     featured: { type: Boolean, default: false },
     order: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['published', 'scheduled', 'draft'],
+      default: 'published',
+    },
+    scheduledAt: { type: Date, default: null },
     createdByUsername: { type: String, default: '' },
     createdByName: { type: String, default: '' },
     createdByRole: { type: String, default: '' },

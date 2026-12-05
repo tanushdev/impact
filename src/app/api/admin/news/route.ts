@@ -69,6 +69,8 @@ export async function POST(req: NextRequest) {
       readTime = '3 min read',
       featured = false,
       order = 0,
+      status = 'published',
+      scheduledAt = null,
     } = body;
 
     if (!title || !date || !summary) {
@@ -76,6 +78,18 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'Title, date and summary are required' },
         { status: 400 }
       );
+    }
+
+    const validStatus = ['published', 'scheduled', 'draft'].includes(status) ? status : 'published';
+    let parsedScheduledAt: Date | null = null;
+    if (validStatus === 'scheduled') {
+      if (!scheduledAt || isNaN(Date.parse(scheduledAt))) {
+        return NextResponse.json(
+          { success: false, message: 'Please select a valid scheduled date and time.' },
+          { status: 400 }
+        );
+      }
+      parsedScheduledAt = new Date(scheduledAt);
     }
 
     const finalSlug = slug ? slugify(slug) : slugify(title);
@@ -109,6 +123,8 @@ export async function POST(req: NextRequest) {
       readTime,
       featured: Boolean(featured),
       order: Number(order) || 0,
+      status: validStatus,
+      scheduledAt: parsedScheduledAt,
       createdByUsername: sessionUser.username,
       createdByName: sessionUser.fullName,
       createdByRole: sessionUser.role === 'admin' ? 'Admin' : (sessionUser.roleTitle || 'Employee'),

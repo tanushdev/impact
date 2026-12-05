@@ -6,6 +6,7 @@ import { ArrowLeft, Calendar, Tag, Clock, User, Share2, FileText, Download } fro
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
 import { renderRichContent } from '@/lib/contentRenderer';
+import { getPublicNewsFilter } from '@/lib/newsVisibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,9 @@ export default async function NewsDetailPage({ params }: { params: { id: string 
       if (isObjectId) {
         orClauses.push({ _id: params.id });
       }
-      article = await News.findOne({ $or: orClauses }).lean();
+      article = await News.findOne({
+        $and: [getPublicNewsFilter(), { $or: orClauses }],
+      }).lean();
     }
   } catch (err) {
     console.warn('MongoDB lookup error in news/[id]:', err);

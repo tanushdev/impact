@@ -2,6 +2,7 @@ import React from 'react';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
 import HomeClient, { HomeNewsItem } from '@/components/HomeClient';
+import { getPublicNewsFilter } from '@/lib/newsVisibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export default async function HomePage() {
   try {
     const conn = await connectToDatabase();
     if (conn) {
-      const docs = await News.find({})
+      const docs = await News.find(getPublicNewsFilter())
         .select('_id slug title date category summary')
         .sort({ order: 1, createdAt: -1 })
         .limit(3)

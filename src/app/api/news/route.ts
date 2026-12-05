@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
+import { getPublicNewsFilter } from '@/lib/newsVisibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const newsList = await News.find({})
+    const newsList = await News.find(getPublicNewsFilter())
       .select('_id slug title date year category summary featured order')
       .sort({ order: 1, createdAt: -1 })
       .lean();

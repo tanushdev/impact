@@ -79,6 +79,16 @@ interface FormData {
   readTime: string;
   featured: boolean;
   order: string;
+  status: 'published' | 'scheduled' | 'draft';
+  scheduledAtLocal: string;
+}
+
+function toLocalDateTimeInput(val?: string | Date | null): string {
+  if (!val) return '';
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 const defaultForm: FormData = {
@@ -97,6 +107,8 @@ const defaultForm: FormData = {
   readTime: '3 min read',
   featured: false,
   order: '0',
+  status: 'published',
+  scheduledAtLocal: '',
 };
 
 function slugify(title: string): string {
@@ -171,6 +183,8 @@ export default function ArticleFormPage() {
             readTime: a.readTime || '3 min read',
             featured: a.featured || false,
             order: String(a.order ?? 0),
+            status: a.status || 'published',
+            scheduledAtLocal: toLocalDateTimeInput(a.scheduledAt),
           });
           setAutoSlug(false);
           setLoading(false);
@@ -397,6 +411,12 @@ export default function ArticleFormPage() {
       }
     }
 
+    if (form.status === 'scheduled' && !form.scheduledAtLocal) {
+      setError('Please select a date and time to schedule this post.');
+      setSaving(false);
+      return;
+    }
+
     const payload = {
       ...form,
       year: parseInt(form.year) || new Date().getFullYear(),
@@ -404,6 +424,11 @@ export default function ArticleFormPage() {
       bodyParagraphs: fallbackParagraphs.length > 0 ? fallbackParagraphs : [form.summary],
       bulletPoints: form.bulletPoints.filter((b) => b.trim()),
       images: form.images.filter((img) => img.url.trim()),
+      status: form.status,
+      scheduledAt:
+        form.status === 'scheduled' && form.scheduledAtLocal
+          ? new Date(form.scheduledAtLocal).toISOString()
+          : null,
     };
 
     const url = isNew ? '/api/admin/news' : `/api/admin/news/${id}`;
@@ -870,6 +895,61 @@ export default function ArticleFormPage() {
                     placeholder="3 min read"
                     className="w-full px-4 py-3 rounded-xl bg-white border border-gray-300 text-[#141C16] text-[15px] focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
                   />
+                </div>
+
+                {/* Publishing Schedule */}
+                <div className="md:col-span-2 p-5 rounded-2xl bg-[#F8FAF8] border border-gray-200 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Clock size={14} className="text-[#70B83A]" />
+                        <span>Publishing Schedule</span>
+                      </label>
+                      <p className="text-xs text-gray-500 font-light mt-0.5">
+                        Publish immediately, schedule for a future date &amp; time, or save as a draft
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {[
+                      { id: 'published', label: 'Publish Now', desc: 'Visible immediately' },
+                      { id: 'scheduled', label: 'Schedule Post', desc: 'Go live at set time' },
+                      { id: 'draft', label: 'Save as Draft', desc: 'Hidden from public' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => set('status', opt.id)}
+                        className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                          form.status === opt.id
+                            ? 'bg-white border-[#70B83A] ring-2 ring-[#70B83A]/20'
+                            : 'bg-white/60 border-gray-200 hover:bg-white'
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-[#141C16]">{opt.label}</p>
+                        <p className="text-[11px] text-gray-500">{opt.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+
+                  {form.status === 'scheduled' && (
+                    <div className="pt-2">
+                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-1.5">
+                        Scheduled Date &amp; Time <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={form.scheduledAtLocal}
+                        onChange={(e) => set('scheduledAtLocal', e.target.value)}
+                        className="w-full sm:w-80 px-4 py-2.5 rounded-xl bg-white border border-gray-300 text-[#141C16] text-sm focus:outline-none focus:border-[#70B83A] focus:ring-2 focus:ring-[#70B83A]/15 transition"
+                      />
+                      <p className="text-[11px] text-gray-500 mt-1.5">
+                        This post will stay hidden from the website and automatically go live at the selected date and time.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1503,7 +1583,15 @@ export default function ArticleFormPage() {
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#70B83A] hover:bg-[#5E942D] text-white font-semibold text-sm rounded-xl transition-colors disabled:opacity-60 shadow-sm cursor-pointer"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                <span>{saving ? 'Publishing…' : 'Save & Publish Article'}</span>
+                <span>
+                  {saving
+                    ? 'Saving…'
+                    : form.status === 'scheduled'
+                      ? 'Schedule Article'
+                      : form.status === 'draft'
+                        ? 'Save as Draft'
+                        : 'Save & Publish Article'}
+                </span>
               </button>
             </div>
           </form>

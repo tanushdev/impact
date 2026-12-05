@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import News from '@/models/News';
+import { getPublicNewsFilter } from '@/lib/newsVisibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,9 @@ export async function GET(
       orClauses.push({ _id: id });
     }
 
-    const article = await News.findOne({ $or: orClauses }).lean();
+    const article = await News.findOne({
+      $and: [getPublicNewsFilter(), { $or: orClauses }],
+    }).lean();
     if (!article) {
       return NextResponse.json(
         { success: false, message: 'Article not found' },
