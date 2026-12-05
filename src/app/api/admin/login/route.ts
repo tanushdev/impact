@@ -77,14 +77,6 @@ export async function POST(req: NextRequest) {
   const adminEmail = (process.env.CMS_ADMIN_EMAIL || process.env.CMS_ADMIN_USERNAME || '').trim().toLowerCase();
   const adminPassword = process.env.CMS_ADMIN_PASSWORD?.trim();
 
-  if (!adminEmail || !adminPassword) {
-    console.error('CMS_ADMIN_EMAIL or CMS_ADMIN_PASSWORD is not configured.');
-    return NextResponse.json(
-      { success: false, message: 'Server authentication is not configured.' },
-      { status: 500 }
-    );
-  }
-
   const cleanEmail = typeof email === 'string'
     ? email.trim().toLowerCase()
     : typeof username === 'string'
@@ -94,12 +86,14 @@ export async function POST(req: NextRequest) {
 
   let sessionUser: SessionUser | null = null;
 
-  // 1. Check MongoDB first (supports Master Admin DB credential override & Employee accounts)
+  // 1. Check MongoDB first (supports Master Admin DB record & Employee accounts)
   let hasDbMasterOverride = false;
+  let dbConnected = false;
   if (cleanEmail && cleanPassword) {
     try {
       const conn = await connectToDatabase();
       if (conn) {
+        dbConnected = true;
         const masterOverride = await AdminUser.findOne({ role: 'admin' }).lean();
         if (masterOverride) {
           hasDbMasterOverride = true;
@@ -147,21 +141,30 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Fallback to env Master Admin if no DB override exists
+  // 2. Fallback to env Master Admin if no DB master record exists
   if (!sessionUser && !hasDbMasterOverride) {
-    const isMasterMatch =
-      safeCompare(cleanEmail, adminEmail) &&
-      safeCompare(cleanPassword, adminPassword);
+    if (!adminEmail || !adminPassword) {
+      if (!dbConnected) {
+        return NextResponse.json(
+          { success: false, message: 'Server authentication is not configured.' },
+          { status: 500 }
+        );
+      }
+    } else {
+      const isMasterMatch =
+        safeCompare(cleanEmail, adminEmail) &&
+        safeCompare(cleanPassword, adminPassword);
 
-    if (isMasterMatch) {
-      sessionUser = {
-        userId: 'master-admin',
-        email: adminEmail,
-        username: adminEmail,
-        fullName: 'Master Administrator',
-        role: 'admin',
-        roleTitle: 'Super Admin',
-      };
+      if (isMasterMatch) {
+        sessionUser = {
+          userId: 'master-admin',
+          email: adminEmail,
+          username: adminEmail,
+          fullName: 'Master Administrator',
+          role: 'admin',
+          roleTitle: 'Super Admin',
+        };
+      }
     }
   }
 

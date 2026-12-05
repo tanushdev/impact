@@ -15,7 +15,8 @@ export interface SessionUser {
 function getSecretKey(): string | null {
   const secret =
     process.env.CMS_SESSION_SECRET?.trim() ||
-    process.env.CMS_ADMIN_PASSWORD?.trim();
+    process.env.CMS_ADMIN_PASSWORD?.trim() ||
+    process.env.MONGODB_URI?.trim();
   return secret || null;
 }
 
